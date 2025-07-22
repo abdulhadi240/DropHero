@@ -48,14 +48,42 @@ class FetchN8NContentJob implements ShouldQueue
             return;
         }
 
-        if (isset($data['status']) && $data['status'] === 'completed') {
-            // Save generated content to workflow
+        // 3. Handle detailed status response (array format) - same as publish status
+        if (is_array($data) && !empty($data)) {
+            $statusData = $data[0] ?? $data; // Handle array response format
+            
+            // Update detailed status
+            $workflow->updateDetailedStatus($statusData);
+            
+            // Check if content creation is finished (this is what we're primarily waiting for)
+            if ($workflow->isContentCreationFinished()) {
+                $workflow->update([
+                    'result_data' => $data,
+                    'status' => 'content_generated',
+                    'completed_at' => now(),
+                ]);
+                Log::info('Content creation finished for workflow', ['workflow_id' => $workflow->id]);
+                return;
+            }
+            
+            // If we have any finished steps, continue polling
+            if ($workflow->hasAnyStepFinished()) {
+                Log::info('Some steps finished, continuing to poll', [
+                    'workflow_id' => $workflow->id,
+                    'progress' => $workflow->getProgressPercentage() . '%'
+                ]);
+            }
+        } else if (isset($data['status']) && $data['status'] === 'completed') {
+            // Fallback for old format
             $workflow->update([
                 'result_data' => $data['result'] ?? $data,
                 'status' => 'content_generated',
                 'completed_at' => now(),
             ]);
-        } else if ($this->attempts() < $this->tries) {
+        }
+
+        // 4. Continue polling if not finished and attempts remaining
+        if ($this->attempts() < $this->tries) {
             // Re-dispatch with delay (exponential backoff)
             self::dispatch($workflow->id)->delay(now()->addSeconds($this->backoff[min($this->attempts(), count($this->backoff)-1)]));
         } else {

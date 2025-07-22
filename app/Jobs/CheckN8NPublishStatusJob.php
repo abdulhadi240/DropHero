@@ -48,13 +48,35 @@ class CheckN8NPublishStatusJob implements ShouldQueue
             return;
         }
 
-        if (isset($data['status']) && $data['status'] === 'completed') {
-            $workflow->update([
-                'result_data' => $data['result'] ?? $data,
-                'status' => 'completed',
-                'completed_at' => now(),
-            ]);
-        } else if ($this->attempts() < $this->tries) {
+        // 3. Handle detailed status response (array format)
+        if (is_array($data) && !empty($data)) {
+            $statusData = $data[0] ?? $data; // Handle array response format
+            
+            // Update detailed status
+            $workflow->updateDetailedStatus($statusData);
+            
+            // Check if content creation is finished (this is what we're primarily waiting for)
+            if ($workflow->isContentCreationFinished()) {
+                $workflow->update([
+                    'result_data' => $data,
+                    'status' => 'content_generated', // Mark as content generated, not fully completed
+                    'completed_at' => now(),
+                ]);
+                Log::info('Content creation finished for workflow', ['workflow_id' => $workflow->id]);
+                return;
+            }
+            
+            // If we have any finished steps, continue polling
+            if ($workflow->hasAnyStepFinished()) {
+                Log::info('Some steps finished, continuing to poll', [
+                    'workflow_id' => $workflow->id,
+                    'progress' => $workflow->getProgressPercentage() . '%'
+                ]);
+            }
+        }
+
+        // 4. Continue polling if not finished and attempts remaining
+        if ($this->attempts() < $this->tries) {
             self::dispatch($workflow->id)->delay(now()->addSeconds($this->backoff[min($this->attempts(), count($this->backoff)-1)]));
         } else {
             $workflow->update(['status' => 'failed']);

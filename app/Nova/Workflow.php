@@ -106,6 +106,63 @@ class Workflow extends Resource
                 ->hideFromIndex()
                 ->help('Results from publishing to platforms (JSON)'),
 
+            // Detailed Status Fields
+            Text::make('Content Creation Status')
+                ->nullable()
+                ->hideFromIndex()
+                ->help('Status of content creation step'),
+
+            Text::make('Shopify Creation Status')
+                ->nullable()
+                ->hideFromIndex()
+                ->help('Status of Shopify product creation'),
+
+            Text::make('Facebook Ad Single Status')
+                ->nullable()
+                ->hideFromIndex()
+                ->help('Status of Facebook single ad creation'),
+
+            Text::make('Facebook Ad Carousel Status')
+                ->nullable()
+                ->hideFromIndex()
+                ->help('Status of Facebook carousel ad creation'),
+
+            Text::make('Facebook Ad Slideshow Status')
+                ->nullable()
+                ->hideFromIndex()
+                ->help('Status of Facebook slideshow ad creation'),
+
+            Text::make('Facebook Ad Video Status')
+                ->nullable()
+                ->hideFromIndex()
+                ->help('Status of Facebook video ad creation'),
+
+            Text::make('Images Status')
+                ->nullable()
+                ->hideFromIndex()
+                ->help('Status of image processing'),
+
+            Text::make('Scraping Status')
+                ->nullable()
+                ->hideFromIndex()
+                ->help('Status of website scraping'),
+
+            Text::make('Content Saved Status')
+                ->nullable()
+                ->hideFromIndex()
+                ->help('Status of content saving'),
+
+            Text::make('Docs URL')
+                ->nullable()
+                ->hideFromIndex()
+                ->help('Google Docs URL for generated content'),
+
+            Code::make('Detailed Status')
+                ->json()
+                ->nullable()
+                ->hideFromIndex()
+                ->help('Complete detailed status from N8N (JSON)'),
+
             Text::make('Error Message')
                 ->nullable()
                 ->hideFromIndex()

@@ -20,6 +20,17 @@ class Workflow extends Model
         'target_url',
         'configuration',
         'result_data',
+        'detailed_status',
+        'content_creation_status',
+        'shopify_creation_status',
+        'facebook_ad_single_status',
+        'facebook_ad_carousel_status',
+        'facebook_ad_slideshow_status',
+        'facebook_ad_video_status',
+        'images_status',
+        'scraping_status',
+        'content_saved_status',
+        'docs_url',
         'error_message',
         'started_at',
         'completed_at',
@@ -28,6 +39,7 @@ class Workflow extends Model
     protected $casts = [
         'configuration' => 'array',
         'result_data' => 'array',
+        'detailed_status' => 'array',
         'started_at' => 'datetime',
         'completed_at' => 'datetime',
     ];
@@ -137,5 +149,75 @@ class Workflow extends Model
     public function scopeToday($query)
     {
         return $query->whereDate('created_at', today());
+    }
+
+    /**
+     * Check if content creation is finished.
+     */
+    public function isContentCreationFinished(): bool
+    {
+        return $this->content_creation_status === 'FINISHED';
+    }
+
+    /**
+     * Check if any step is finished.
+     */
+    public function hasAnyStepFinished(): bool
+    {
+        return in_array('FINISHED', [
+            $this->content_creation_status,
+            $this->shopify_creation_status,
+            $this->facebook_ad_single_status,
+            $this->facebook_ad_carousel_status,
+            $this->facebook_ad_slideshow_status,
+            $this->facebook_ad_video_status,
+            $this->images_status,
+            $this->scraping_status,
+            $this->content_saved_status,
+        ]);
+    }
+
+    /**
+     * Get overall progress percentage based on finished steps.
+     */
+    public function getProgressPercentage(): int
+    {
+        $steps = [
+            $this->content_creation_status,
+            $this->shopify_creation_status,
+            $this->facebook_ad_single_status,
+            $this->facebook_ad_carousel_status,
+            $this->facebook_ad_slideshow_status,
+            $this->facebook_ad_video_status,
+            $this->images_status,
+            $this->scraping_status,
+            $this->content_saved_status,
+        ];
+
+        $finishedSteps = array_filter($steps, function($status) {
+            return $status === 'FINISHED';
+        });
+
+        return (int) ((count($finishedSteps) / count($steps)) * 100);
+    }
+
+    /**
+     * Update detailed status from n8n response.
+     */
+    public function updateDetailedStatus(array $n8nStatus): void
+    {
+        $this->update([
+            'detailed_status' => $n8nStatus,
+            'content_creation_status' => $n8nStatus['content_creation'] ?? null,
+            'shopify_creation_status' => $n8nStatus['shopify creation'] ?? null,
+            'facebook_ad_single_status' => $n8nStatus['facebook ad (single)'] ?? null,
+            'facebook_ad_carousel_status' => $n8nStatus['facebook ad (carasoul)'] ?? null,
+            'facebook_ad_slideshow_status' => $n8nStatus['facebook ad (slideshow)'] ?? null,
+            'facebook_ad_video_status' => $n8nStatus['facebook ad (video)'] ?? null,
+            'images_status' => $n8nStatus['images'] ?? null,
+            'scraping_status' => $n8nStatus['scraping websites'] ?? null,
+            'content_saved_status' => $n8nStatus['content saved'] ?? null,
+            'docs_url' => $n8nStatus['docs'] ?? null,
+        ]);
     }
 } 
