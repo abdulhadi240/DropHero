@@ -11,6 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
+use App\Jobs\FetchN8NContentJob;
+use App\Jobs\CheckN8NPublishStatusJob;
 
 class FbAdDataController extends BaseController
 {
@@ -247,6 +249,20 @@ class FbAdDataController extends BaseController
     }
 
     /**
+     * Recursively convert all nulls in an array to empty strings
+     */
+    private function nullsToEmptyStrings($data)
+    {
+        if (is_array($data)) {
+            foreach ($data as $key => $value) {
+                $data[$key] = $this->nullsToEmptyStrings($value);
+            }
+            return $data;
+        }
+        return $data === null ? '' : $data;
+    }
+
+    /**
      * Trigger N8N content generation workflow (Phase 1)
      */
     private function triggerN8NWorkflow(Workflow $workflow): void
@@ -268,6 +284,9 @@ class FbAdDataController extends BaseController
             // Add more fields as needed
         ];
 
+        // Convert nulls to empty strings
+        $payload = $this->nullsToEmptyStrings($payload);
+
         try {
             $response = Http::post('https://ricom.app.n8n.cloud/webhook/generate-content', $payload);
             Log::info('N8N content generation triggered', [
@@ -275,8 +294,8 @@ class FbAdDataController extends BaseController
                 'payload' => $payload,
                 'n8n_response' => $response->json(),
             ]);
-            // Dispatch background job to poll fetch-data (stub)
-            // FetchN8NContentJob::dispatch($workflow->id);
+            // Dispatch background job to poll fetch-data
+            FetchN8NContentJob::dispatch($workflow->id);
         } catch (\Exception $e) {
             Log::error('Failed to trigger N8N content generation', [
                 'workflow_id' => $workflow->id,
@@ -316,6 +335,9 @@ class FbAdDataController extends BaseController
             ]
         ];
 
+        // Convert nulls to empty strings
+        $payload = $this->nullsToEmptyStrings($payload);
+
         try {
             $response = Http::post('https://ricom.app.n8n.cloud/webhook/publish', $payload);
             Log::info('N8N publishing triggered', [
@@ -323,8 +345,8 @@ class FbAdDataController extends BaseController
                 'payload' => $payload,
                 'n8n_response' => $response->json(),
             ]);
-            // Dispatch background job to poll status (stub)
-            // CheckN8NPublishStatusJob::dispatch($workflow->id);
+            // Dispatch background job to poll status
+            CheckN8NPublishStatusJob::dispatch($workflow->id);
         } catch (\Exception $e) {
             Log::error('Failed to trigger N8N publishing', [
                 'workflow_id' => $workflow->id,

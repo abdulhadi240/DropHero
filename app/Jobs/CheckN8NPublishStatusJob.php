@@ -33,7 +33,20 @@ class CheckN8NPublishStatusJob implements ShouldQueue
             'run_id' => $workflow->id,
         ]);
         $data = $response->json();
+
+        // 1. Convert all nulls to empty strings recursively
+        $data = $this->nullsToEmptyStrings($data);
+
         Log::info('Polled N8N publish status', ['workflow_id' => $workflow->id, 'n8n_response' => $data]);
+
+        // 2. If error present, save to workflow and set status to failed
+        if (isset($data['error']) && $data['error']) {
+            $workflow->update([
+                'error_message' => $data['error'],
+                'status' => 'failed',
+            ]);
+            return;
+        }
 
         if (isset($data['status']) && $data['status'] === 'completed') {
             $workflow->update([
@@ -46,5 +59,19 @@ class CheckN8NPublishStatusJob implements ShouldQueue
         } else {
             $workflow->update(['status' => 'failed']);
         }
+    }
+
+    /**
+     * Recursively convert all nulls in an array to empty strings
+     */
+    private function nullsToEmptyStrings($data)
+    {
+        if (is_array($data)) {
+            foreach ($data as $key => $value) {
+                $data[$key] = $this->nullsToEmptyStrings($value);
+            }
+            return $data;
+        }
+        return $data === null ? '' : $data;
     }
 } 
