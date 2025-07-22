@@ -70,7 +70,7 @@ class FbAdDataController extends BaseController
             ]);
 
             // Deduct credits
-            $user->deductCredits(1);
+            // $user->deductCredits(1);
 
             DB::commit();
 

@@ -39,6 +39,7 @@ class TriggerN8NContentJob implements ShouldQueue
             'Description' => $fbAdData->description,
             'Url' => $fbAdData->landing_url,
             'User_Product_Page' => $fbAdData->source_url,
+            'language' => $workflow->language,
         ];
         $payload = $this->nullsToEmptyStrings($payload);
 

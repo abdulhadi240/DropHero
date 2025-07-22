@@ -33,6 +33,7 @@ class TriggerN8NPublishingJob implements ShouldQueue
         $fbAdData = $workflow->fbAdData;
         $payload = [
             'run_id' => $workflow->id,
+            'language' => $workflow->language,
             'output' => [
                 'TITLE' => $fbAdData->headline,
                 'BODY HTML' => $fbAdData->description,
