@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
 use App\Jobs\FetchN8NContentJob;
 use App\Jobs\CheckN8NPublishStatusJob;
+use App\Jobs\TriggerN8NContentJob;
+use App\Jobs\TriggerN8NPublishingJob;
 
 class FbAdDataController extends BaseController
 {
@@ -72,8 +74,8 @@ class FbAdDataController extends BaseController
 
             DB::commit();
 
-            // Trigger N8N workflow (this would be a background job in production)
-            $this->triggerN8NWorkflow($workflow);
+            // Dispatch job to handle n8n content generation and polling
+            TriggerN8NContentJob::dispatch($workflow->id);
 
             return $this->createdResponse([
                 'workflow_id' => $workflow->id,
@@ -228,8 +230,8 @@ class FbAdDataController extends BaseController
                 ])
             ]);
 
-            // Trigger N8N publishing workflow
-            $this->triggerN8NPublishingWorkflow($workflow);
+            // Dispatch job to handle n8n publishing and polling
+            TriggerN8NPublishingJob::dispatch($workflow->id);
 
             return $this->successResponse([
                 'workflow_id' => $workflow->id,
@@ -260,98 +262,5 @@ class FbAdDataController extends BaseController
             return $data;
         }
         return $data === null ? '' : $data;
-    }
-
-    /**
-     * Trigger N8N content generation workflow (Phase 1)
-     */
-    private function triggerN8NWorkflow(Workflow $workflow): void
-    {
-        $fbAdData = $workflow->fbAdData;
-        if (!$fbAdData) {
-            Log::error('No FB ad data found for workflow', ['workflow_id' => $workflow->id]);
-            return;
-        }
-
-        $payload = [
-            'run_id' => $workflow->id,
-            'Image' => $fbAdData->media_type === 'image' ? ($fbAdData->media_urls[0] ?? null) : null,
-            'Video' => $fbAdData->media_type === 'video' ? ($fbAdData->media_urls[0] ?? null) : null,
-            'Text' => $fbAdData->headline,
-            'Description' => $fbAdData->description,
-            'Url' => $fbAdData->landing_url,
-            'User_Product_Page' => $fbAdData->source_url,
-            // Add more fields as needed
-        ];
-
-        // Convert nulls to empty strings
-        $payload = $this->nullsToEmptyStrings($payload);
-
-        try {
-            $response = Http::post('https://ricom.app.n8n.cloud/webhook/generate-content', $payload);
-            Log::info('N8N content generation triggered', [
-                'workflow_id' => $workflow->id,
-                'payload' => $payload,
-                'n8n_response' => $response->json(),
-            ]);
-            // Dispatch background job to poll fetch-data
-            FetchN8NContentJob::dispatch($workflow->id);
-        } catch (\Exception $e) {
-            Log::error('Failed to trigger N8N content generation', [
-                'workflow_id' => $workflow->id,
-                'error' => $e->getMessage(),
-            ]);
-        }
-    }
-
-    /**
-     * Trigger N8N publishing workflow (Phase 2)
-     */
-    private function triggerN8NPublishingWorkflow(Workflow $workflow): void
-    {
-        $fbAdData = $workflow->fbAdData;
-        if (!$fbAdData) {
-            Log::error('No FB ad data found for workflow', ['workflow_id' => $workflow->id]);
-            return;
-        }
-
-        // Example payload, adjust as needed for your N8N publish webhook
-        $payload = [
-            'run_id' => $workflow->id,
-            'output' => [
-                'TITLE' => $fbAdData->headline,
-                'BODY HTML' => $fbAdData->description,
-                'VENDOR' => $fbAdData->advertiser_name,
-                'PRODUCT TYPE' => $workflow->configuration['product_type'] ?? null,
-                'TAGS' => $workflow->configuration['tags'] ?? null,
-                'PRICE' => $workflow->configuration['price'] ?? null,
-                'IMAGE 1' => $fbAdData->media_urls[0] ?? null,
-                // Add more fields as needed
-                'SHOPIFY URL' => $workflow->configuration['shopify_store'] ?? null,
-                'X-Shopify-Access-Token' => $workflow->configuration['shopify_access_token'] ?? null,
-                'FACEBOOK ACCESS TOKEN' => $workflow->configuration['meta_access_token'] ?? null,
-                'ACT ID' => $workflow->configuration['meta_ad_account'] ?? null,
-                'PAGE ID' => $workflow->configuration['meta_page_id'] ?? null,
-            ]
-        ];
-
-        // Convert nulls to empty strings
-        $payload = $this->nullsToEmptyStrings($payload);
-
-        try {
-            $response = Http::post('https://ricom.app.n8n.cloud/webhook/publish', $payload);
-            Log::info('N8N publishing triggered', [
-                'workflow_id' => $workflow->id,
-                'payload' => $payload,
-                'n8n_response' => $response->json(),
-            ]);
-            // Dispatch background job to poll status
-            CheckN8NPublishStatusJob::dispatch($workflow->id);
-        } catch (\Exception $e) {
-            Log::error('Failed to trigger N8N publishing', [
-                'workflow_id' => $workflow->id,
-                'error' => $e->getMessage(),
-            ]);
-        }
     }
 } 
