@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Api\BaseController;
 use App\Models\Workflow;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 
 class WorkflowController extends BaseController
 {
@@ -107,6 +108,32 @@ class WorkflowController extends BaseController
         $workflow->delete();
 
         return $this->successResponse(null, 'Workflow deleted successfully');
+    }
+
+    /**
+     * Manually poll N8N fetch-data for content generation (rate-limited)
+     */
+    public function pollN8NContent($id)
+    {
+        $user = auth()->user();
+        $workflow = Workflow::where('user_id', $user->id)->findOrFail($id);
+        $response = Http::asForm()->post('https://ricom.app.n8n.cloud/webhook/fetch-data', [
+            'run_id' => $workflow->id,
+        ]);
+        return $this->successResponse($response->json(), 'N8N fetch-data polled');
+    }
+
+    /**
+     * Manually poll N8N status for publishing (rate-limited)
+     */
+    public function pollN8NPublish($id)
+    {
+        $user = auth()->user();
+        $workflow = Workflow::where('user_id', $user->id)->findOrFail($id);
+        $response = Http::asForm()->post('https://ricom.app.n8n.cloud/webhook/status', [
+            'run_id' => $workflow->id,
+        ]);
+        return $this->successResponse($response->json(), 'N8N publish status polled');
     }
 
     /**

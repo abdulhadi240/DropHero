@@ -633,6 +633,54 @@
 						}
 					},
 					"response": []
+				},
+				{
+					"name": "Poll N8N Content (Manual)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{ "key": "Authorization", "value": "Bearer {{auth_token}}" },
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/api/workflows/{{workflow_id}}/poll-n8n-content",
+							"host": ["{{base_url}}"],
+							"path": ["api", "workflows", "{{workflow_id}}", "poll-n8n-content"]
+						}
+					},
+					"response": [
+						{
+							"code": 200,
+							"body": "{\n  \"success\": true,\n  \"message\": \"N8N fetch-data polled\",\n  \"data\": {\n    \"status\": \"completed\",\n    \"result\": {\n      /* generated content here */\n    }\n  }\n}",
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							]
+						}
+					]
+				},
+				{
+					"name": "Poll N8N Publish Status (Manual)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{ "key": "Authorization", "value": "Bearer {{auth_token}}" },
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/api/workflows/{{workflow_id}}/poll-n8n-publish",
+							"host": ["{{base_url}}"],
+							"path": ["api", "workflows", "{{workflow_id}}", "poll-n8n-publish"]
+						}
+					},
+					"response": [
+						{
+							"code": 200,
+							"body": "{\n  \"success\": true,\n  \"message\": \"N8N publish status polled\",\n  \"data\": {\n    \"status\": \"completed\",\n    \"result\": {\n      /* publish result here */\n    }\n  }\n}",
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							]
+						}
+					]
 				}
 			]
 		},

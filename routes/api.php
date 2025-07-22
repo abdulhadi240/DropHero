@@ -64,6 +64,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/{workflow}', [WorkflowController::class, 'destroy']);
     });
 
+    // Manual N8N polling endpoints (rate-limited)
+    Route::middleware('throttle:6,1')->get('/workflows/{id}/poll-n8n-content', [WorkflowController::class, 'pollN8NContent']);
+    Route::middleware('throttle:6,1')->get('/workflows/{id}/poll-n8n-publish', [WorkflowController::class, 'pollN8NPublish']);
+
     // Payment Routes
     Route::prefix('payments')->group(function () {
         Route::get('/', [PaymentController::class, 'index']);
