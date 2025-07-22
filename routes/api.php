@@ -1,29 +1,87 @@
 <?php
 
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\FbAdDataController;
+use App\Http\Controllers\Api\WorkflowController;
+use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\SubscriptionController;
+use App\Http\Controllers\Api\WebhookController;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
-
-Route::post('/sanctum/token', function (Request $request) {
-    $request->validate([
-        'email' => 'required|email',
-        'password' => 'required',
-        'device_name' => 'required',
-    ]);
- 
-    $user = User::where('email', $request->email)->first();
- 
-    if (! $user || ! Hash::check($request->password, $user->password)) {
-        throw ValidationException::withMessages([
-            'email' => ['The provided credentials are incorrect.'],
-        ]);
-    }
- 
-    return $user->createToken($request->device_name)->plainTextToken;
+// Authentication Routes
+Route::prefix('auth')->group(function () {
+    Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
+    Route::get('/me', [AuthController::class, 'me'])->middleware('auth:sanctum');
+    Route::post('/refresh', [AuthController::class, 'refresh'])->middleware('auth:sanctum');
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+    Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 });
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+// OAuth Routes
+Route::prefix('auth')->group(function () {
+    Route::get('/google', [AuthController::class, 'redirectToGoogle']);
+    Route::get('/google/callback', [AuthController::class, 'handleGoogleCallback']);
+    Route::get('/facebook', [AuthController::class, 'redirectToFacebook']);
+    Route::get('/facebook/callback', [AuthController::class, 'handleFacebookCallback']);
+    Route::get('/shopify', [AuthController::class, 'redirectToShopify']);
+    Route::get('/shopify/callback', [AuthController::class, 'handleShopifyCallback']);
+});
+
+// Protected Routes
+Route::middleware('auth:sanctum')->group(function () {
+    // User Routes
+    Route::get('/user', function (Request $request) {
+        return response()->json([
+            'success' => true,
+            'message' => 'User profile retrieved successfully',
+            'data' => $request->user(),
+            'meta' => [
+                'timestamp' => now()->toISOString(),
+                'version' => '1.0'
+            ]
+        ]);
+    });
+
+    // FB Ad Data Routes (Chrome Plugin API)
+    Route::prefix('fb-ad-data')->group(function () {
+        Route::post('/', [FbAdDataController::class, 'store']);
+        Route::get('/', [FbAdDataController::class, 'index']);
+        Route::get('/workflow/{workflowId}', [FbAdDataController::class, 'getByWorkflow']);
+        Route::get('/stats', [FbAdDataController::class, 'stats']);
+        Route::post('/workflow/{workflowId}/publish', [FbAdDataController::class, 'publishToPlatforms']);
+    });
+
+    // Workflow Routes
+    Route::prefix('workflows')->group(function () {
+        Route::get('/', [WorkflowController::class, 'index']);
+        Route::get('/stats', [WorkflowController::class, 'stats']);
+        Route::get('/{workflow}', [WorkflowController::class, 'show']);
+        Route::delete('/{workflow}', [WorkflowController::class, 'destroy']);
+    });
+
+    // Payment Routes
+    Route::prefix('payments')->group(function () {
+        Route::get('/', [PaymentController::class, 'index']);
+        Route::post('/', [PaymentController::class, 'store']);
+        Route::get('/{payment}', [PaymentController::class, 'show']);
+    });
+
+    // Subscription Routes
+    Route::prefix('subscriptions')->group(function () {
+        Route::get('/', [SubscriptionController::class, 'index']);
+        Route::post('/', [SubscriptionController::class, 'store']);
+        Route::get('/{subscription}', [SubscriptionController::class, 'show']);
+        Route::delete('/{subscription}', [SubscriptionController::class, 'cancel']);
+    });
+});
+
+// Webhook Routes (no auth required)
+Route::prefix('webhooks')->group(function () {
+    Route::post('/paddle', [WebhookController::class, 'handlePaddleWebhook']);
+    Route::post('/n8n', [WebhookController::class, 'handleN8NWebhook']);
+});
