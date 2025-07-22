@@ -1,0 +1,13 @@
+<svg width="200" height="50" viewBox="0 0 200 50" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background circle -->
+  <circle cx="25" cy="25" r="20" fill="#3B82F6"/>
+  
+  <!-- Drop shape -->
+  <path d="M25 8C25 8 35 18 35 25C35 32 30 37 25 37C20 37 15 32 15 25C15 18 25 8 25 8Z" fill="white"/>
+  
+  <!-- Hero text -->
+  <text x="55" y="32" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#1F2937">DropHero</text>
+  
+  <!-- Tagline -->
+  <text x="55" y="45" font-family="Arial, sans-serif" font-size="10" fill="#6B7280">Ad Automation</text>
+</svg> 

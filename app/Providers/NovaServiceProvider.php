@@ -2,11 +2,20 @@
 
 namespace App\Providers;
 
-use App\Models\User;
+use App\Nova\FbAdData;
+use App\Nova\OauthConnection;
+use App\Nova\User;
+use App\Nova\Workflow;
+use App\Models\User as UserModel;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Fortify\Features;
+use Laravel\Nova\Dashboards\Main;
+use Laravel\Nova\Menu\MenuSection;
+use Laravel\Nova\Menu\MenuItem;
 use Laravel\Nova\Nova;
 use Laravel\Nova\NovaApplicationServiceProvider;
+use Laravel\Nova\Http\Requests\NovaRequest;
 
 class NovaServiceProvider extends NovaApplicationServiceProvider
 {
@@ -17,7 +26,34 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
     {
         parent::boot();
 
-        //
+
+        
+ 
+        // Customize Nova footer
+        Nova::footer(function ($request) {
+            return '<div style="text-align: center;">Powered by DropHero Ad Automation Platform</div>';
+        });
+
+        // Customize sidebar menu
+        Nova::mainMenu(function (Request $request) {
+            return [
+                MenuSection::dashboard(Main::class)->icon('chart-bar'),
+
+                MenuSection::make('User Management', [
+                    MenuItem::resource(User::class),
+                    MenuItem::resource(OauthConnection::class),
+                ])->icon('user')->collapsable(),
+
+                MenuSection::make('Workflow Mgmt', [
+                    MenuItem::resource(Workflow::class),
+                    MenuItem::resource(FbAdData::class),
+                ])->icon('cog')->collapsable(),
+
+                MenuSection::make('Analytics', [
+    
+                ])->icon('chart-line')->collapsable(),
+            ];
+        });
     }
 
     /**
@@ -53,10 +89,12 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
      */
     protected function gate(): void
     {
-        Gate::define('viewNova', function (User $user) {
-            return in_array($user->email, [
-                //
-            ]);
+        Gate::define('viewNova', function (UserModel $user) {
+            // Allow all users for now, you can restrict this later
+            return true;
+            // return in_array($user->email, [
+            //     //
+            // ]);
         });
     }
 
