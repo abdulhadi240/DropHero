@@ -10,6 +10,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use App\Jobs\CheckN8NPublishStatusJob;
 
 class FetchN8NContentJob implements ShouldQueue
 {
@@ -51,14 +52,18 @@ class FetchN8NContentJob implements ShouldQueue
         // 3. Handle detailed status response (array format) - same as publish status
         if (is_array($data) && !empty($data)) {
             $statusData = $data[0] ?? $data; // Handle array response format
-            
+             $workflow->update([
+                    'generated_content' => $data,
+                ]);
+            CheckN8NPublishStatusJob::dispatch($workflow->id);
             // Update detailed status
             $workflow->updateDetailedStatus($statusData);
             
             // Check if content creation is finished (this is what we're primarily waiting for)
             if ($workflow->isContentCreationFinished()) {
                 $workflow->update([
-                    'result_data' => $data,
+                    // 'result_data' => $data,
+                    'result_data' => null,
                     'status' => 'content_generated',
                     'completed_at' => now(),
                 ]);
@@ -76,19 +81,21 @@ class FetchN8NContentJob implements ShouldQueue
         } else if (isset($data['status']) && $data['status'] === 'completed') {
             // Fallback for old format
             $workflow->update([
-                'result_data' => $data['result'] ?? $data,
+                // 'result_data' => $data['result'] ?? $data,
+                'result_data' => null,
                 'status' => 'content_generated',
                 'completed_at' => now(),
             ]);
         }
 
         // 4. Continue polling if not finished and attempts remaining
-        if ($this->attempts() < $this->tries) {
-            // Re-dispatch with delay (exponential backoff)
-            self::dispatch($workflow->id)->delay(now()->addSeconds($this->backoff[min($this->attempts(), count($this->backoff)-1)]));
-        } else {
-            $workflow->update(['status' => 'failed']);
-        }
+        // Todo: Update the logic
+        // if ($this->attempts() < $this->tries) {
+        //     // Re-dispatch with delay (exponential backoff)
+        //     self::dispatch($workflow->id)->delay(now()->addSeconds($this->backoff[min($this->attempts(), count($this->backoff)-1)]));
+        // } else {
+        //     $workflow->update(['status' => 'failed']);
+        // }
     }
 
     /**

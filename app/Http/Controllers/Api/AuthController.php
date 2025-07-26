@@ -9,6 +9,11 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use App\Models\OauthConnection;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Auth;
+use Laravel\Socialite\Facades\Socialite;
 
 class AuthController extends BaseController
 {
@@ -160,37 +165,202 @@ class AuthController extends BaseController
     // OAuth methods (to be implemented)
     public function redirectToGoogle()
     {
-        // TODO: Implement Google OAuth
-        return $this->errorResponse('Google OAuth not implemented yet');
+        return Socialite::driver('google')->stateless()->redirect();
     }
 
-    public function handleGoogleCallback()
+    public function handleGoogleCallback(Request $request)
     {
-        // TODO: Implement Google OAuth callback
-        return $this->errorResponse('Google OAuth callback not implemented yet');
+        $socialUser = Socialite::driver('google')->stateless()->user();
+        if(auth()->check()){
+            $user = auth()->user();
+        }
+        else
+        {
+            $user = User::where('email', $socialUser->getEmail())->first();
+            if (!$user) {
+                $user = User::create([
+                    'name' => $socialUser->getName(),
+                    'email' => $socialUser->getEmail(),
+                    'password' => bcrypt('1234567890'),
+                    'email_verified_at' => now(),
+                    'role' => 'user',
+                ]);
+            }
+            Auth::login($user);
+        }    
+        $oauth = OauthConnection::updateOrCreate(
+            [
+                'user_id' => $user->id,
+                'provider' => 'google',
+                'provider_id' => $socialUser->getId(),
+            ],
+            [
+                'access_token' => Crypt::encryptString($socialUser->token),
+                'refresh_token' => $socialUser->refreshToken ?? null,
+                'expires_at' => $socialUser->expiresIn ? now()->addSeconds($socialUser->expiresIn) : null,
+                'metadata' => json_encode([
+                    'email' => $socialUser->getEmail(),
+                    'name' => $socialUser->getName(),
+                    'avatar' => $socialUser->getAvatar(),
+                    'user_provider_id' => $socialUser->getId(),
+                ]),
+            ]
+        );
+        $user->last_login_at = now();
+        $user->save();
+        $user->tokens()->delete();
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return response()->json([
+            'message' => 'Google Authentication Completed',
+            'user' => $user,
+            'oauth_connection' => $oauth,
+            'token' => $token,
+            'token_type' => 'Bearer'
+        ]);
     }
 
     public function redirectToFacebook()
     {
-        // TODO: Implement Facebook OAuth
-        return $this->errorResponse('Facebook OAuth not implemented yet');
+        return Socialite::driver('facebook')->stateless()->redirect();
     }
 
     public function handleFacebookCallback()
     {
-        // TODO: Implement Facebook OAuth callback
-        return $this->errorResponse('Facebook OAuth callback not implemented yet');
+        $socialUser = Socialite::driver('facebook')->stateless()->user();
+        if(auth()->check()){
+            $user = auth()->user();
+        }
+        else
+        {
+            $user = User::where('email', $socialUser->getEmail())->first();
+            if (!$user) {
+                $user = User::create([
+                    'name' => $socialUser->getName(),
+                    'email' => $socialUser->getEmail(),
+                    'password' => bcrypt('1234567890'),
+                    'email_verified_at' => now(),
+                    'role' => 'user',
+                ]);
+            }
+            Auth::login($user);
+        } 
+        $oauth = OauthConnection::updateOrCreate(
+            [
+                'user_id' => $user->id,
+                'provider' => 'facebook',
+                'provider_id' => $socialUser->getId(),
+            ],
+            [
+                'access_token' => Crypt::encryptString($socialUser->token),
+                'refresh_token' => null,
+                'expires_at' => now()->addSeconds($socialUser->expiresIn ?? 3600),
+                'metadata' => json_encode([
+                    'email' => $socialUser->getEmail(),
+                    'name' => $socialUser->getName(),
+                    'avatar' => $socialUser->getAvatar(),
+                    'user_provider_id' => $socialUser->getId(),
+                ]),
+            ]
+        );
+
+        $user->last_login_at = now();
+        $user->save();
+
+        $user->tokens()->delete();
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return response()->json([
+            'message' => 'Facebook Authentication Successful',
+            'user' => $user,
+            'oauth_connection' => $oauth,
+            'token' => $token,
+            'token_type' => 'Bearer',
+        ]);
     }
 
-    public function redirectToShopify()
+    public function redirectToShopify(Request $request)
     {
-        // TODO: Implement Shopify OAuth
-        return $this->errorResponse('Shopify OAuth not implemented yet');
+        $request->validate([
+            'shop' => 'required|string',
+        ]);
+        
+        $shop = $request->shop;
+        if (!$shop) {
+            return response()->json(['error' => 'Missing shop parameter'], 422);
+        }
+        $clientId = config('services.shopify.key');
+        $scopes = 'read_products,write_orders';
+        $redirectUri = route('api.shopify.callback');
+        $state = csrf_token();
+
+        $installUrl = "https://{$shop}/admin/oauth/authorize?" . http_build_query([
+            'client_id' => $clientId,
+            'scope' => $scopes,
+            'redirect_uri' => $redirectUri,
+            'state' => $state,
+        ]);
+
+        return response()->json([
+            'install_url' => $installUrl,
+        ]);
+        // return $this->errorResponse('Shopify OAuth not implemented yet');
     }
 
-    public function handleShopifyCallback()
+    public function handleShopifyCallback(Request $request)
     {
-        // TODO: Implement Shopify OAuth callback
-        return $this->errorResponse('Shopify OAuth callback not implemented yet');
+        $shop = $request->query('shop');
+        $code = $request->query('code');
+        $hmac = $request->query('hmac');
+
+        if (!$shop || !$code || !$hmac) {
+            return response()->json(['error' => 'Missing required parameters'], 400);
+        }
+        // Validate HMAC
+        $params = $request->except(['hmac', 'signature']);
+        ksort($params);
+        $query = http_build_query($params);
+        $secret = config('services.shopify.secret');
+        $calculatedHmac = hash_hmac('sha256', $query, $secret);
+
+        if (!hash_equals($hmac, $calculatedHmac)) {
+            return response()->json(['error' => 'Invalid HMAC'], 403);
+        }
+        // Exchange code for access token
+        $response = Http::post("https://{$shop}/admin/oauth/access_token", [
+            'client_id' => config('services.shopify.key'),
+            'client_secret' => config('services.shopify.secret'),
+            'code' => $code,
+        ]);
+
+        if (!$response->ok()) {
+            return response()->json(['error' => 'Failed to get access token'], 500);
+        }
+        $accessToken = $response['access_token'];
+        $scopes = $response['scope'];
+        $user = auth()->user();
+
+        OauthConnection::updateOrCreate(
+            [
+                'user_id' => $user->id,
+                'provider' => 'shopify',
+                'provider_id' => $shop,
+            ],
+            [
+                'access_token' => Crypt::encryptString($accessToken),
+                'refresh_token' => null,
+                'expires_at' => null,
+                'metadata' => json_encode([
+                    'scopes' => $scopes,
+                    'shop' => $shop,
+                ]),
+            ]
+        );
+        
+        return response()->json([
+            'message' => 'Shop connected successfully!',
+            'shop' => $shop,
+            'access_token' => $accessToken,
+        ]);
     }
 } 

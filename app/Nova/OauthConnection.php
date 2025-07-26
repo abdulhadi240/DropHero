@@ -35,7 +35,7 @@ class OauthConnection extends Resource
      * @var array
      */
     public static $search = [
-        'id', 'provider', 'user_id',
+        'id', 'provider', 'user_id','provider_id',
     ];
 
     /**
@@ -64,7 +64,7 @@ class OauthConnection extends Resource
                     return ucfirst($value);
                 }),
 
-            Text::make('Provider User ID')
+            Text::make('Provider User ID','provider_id')
                 ->sortable()
                 ->rules('required', 'string', 'max:255')
                 ->hideFromIndex(),
@@ -79,7 +79,7 @@ class OauthConnection extends Resource
                 ->hideFromDetail()
                 ->help('Encrypted refresh token - hidden for security'),
 
-            DateTime::make('Token Expires At')
+            DateTime::make('Token Expires At','expires_at')
                 ->sortable()
                 ->nullable()
                 ->help('When the access token expires'),
@@ -90,7 +90,10 @@ class OauthConnection extends Resource
                 ->hideFromIndex()
                 ->help('Additional provider-specific data (JSON)'),
 
-            Boolean::make('Is Active')
+            Boolean::make('Is Active', function()
+                {
+                    return true;
+                })
                 ->sortable()
                 ->help('Whether this connection is currently active'),
 

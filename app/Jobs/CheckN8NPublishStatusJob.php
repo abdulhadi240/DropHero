@@ -58,7 +58,8 @@ class CheckN8NPublishStatusJob implements ShouldQueue
             // Check if content creation is finished (this is what we're primarily waiting for)
             if ($workflow->isContentCreationFinished()) {
                 $workflow->update([
-                    'result_data' => $data,
+                    // 'result_data' => $data,
+                    'result_data' => null,
                     'status' => 'content_generated', // Mark as content generated, not fully completed
                     'completed_at' => now(),
                 ]);

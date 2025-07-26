@@ -8,14 +8,10 @@ use Laravel\Nova\Fields\Gravatar;
 use Laravel\Nova\Fields\ID;
 use Laravel\Nova\Fields\Password;
 use Laravel\Nova\Fields\Text;
-use Laravel\Nova\Fields\Select;
 use Laravel\Nova\Fields\Number;
 use Laravel\Nova\Fields\Boolean;
 use Laravel\Nova\Fields\DateTime;
 use Laravel\Nova\Fields\HasMany;
-use Laravel\Nova\Fields\HasOne;
-use Laravel\Nova\Fields\Code;
-use Laravel\Nova\Fields\Badge;
 use Laravel\Nova\Http\Requests\NovaRequest;
 
 class User extends Resource
@@ -72,72 +68,13 @@ class User extends Resource
                 ->creationRules($this->passwordRules())
                 ->updateRules($this->optionalPasswordRules()),
 
-            // Custom fields
-            Select::make('Role')
-                ->options([
-                    'user' => 'User',
-                    'admin' => 'Admin',
-                ])
-                ->sortable()
-                ->rules('required', 'in:user,admin'),
+            Boolean::make('Trial Used')->sortable()->nullable(),
 
-            Number::make('Credits')
-                ->sortable()
-                ->rules('required', 'integer', 'min:0')
-                ->help('Available credits for workflow creation'),
+            Number::make('Credits')->nullable(),
 
-            Boolean::make('Trial Used')
-                ->sortable()
-                ->help('Whether the user has used their trial'),
+            DateTime::make('Last Login At')->nullable()->sortable()->hideFromIndex(),
 
-            DateTime::make('Last Login At')
-                ->sortable()
-                ->nullable()
-                ->hideFromIndex(),
-
-            // User preferences
-            Select::make('Default Language', 'default_language')
-                ->options([
-                    'en' => 'English',
-                    'es' => 'Spanish',
-                    'fr' => 'French',
-                    'de' => 'German',
-                    'it' => 'Italian',
-                    'pt' => 'Portuguese',
-                ])
-                ->sortable()
-                ->rules('required', 'size:2'),
-
-            Boolean::make('Auto Publish Shopify', 'auto_publish_shopify')
-                ->sortable()
-                ->help('Automatically publish to Shopify when content is generated'),
-
-            Boolean::make('Auto Publish Meta', 'auto_publish_meta')
-                ->sortable()
-                ->help('Automatically publish to Meta when content is generated'),
-
-            // Timestamps
-            DateTime::make('Email Verified At')
-                ->sortable()
-                ->nullable()
-                ->hideFromIndex(),
-
-            DateTime::make('Created At')
-                ->sortable()
-                ->hideWhenCreating()
-                ->hideWhenUpdating(),
-
-            DateTime::make('Updated At')
-                ->sortable()
-                ->hideWhenCreating()
-                ->hideWhenUpdating(),
-
-            // Relationships
             HasMany::make('OAuth Connections', 'oauthConnections', OauthConnection::class),
-            HasMany::make('Workflows', 'workflows', Workflow::class),
-            HasOne::make('Shopify Connection', 'shopifyConnection', OauthConnection::class),
-            HasOne::make('Facebook Connection', 'facebookConnection', OauthConnection::class),
-            HasOne::make('Google Connection', 'googleConnection', OauthConnection::class),
         ];
     }
 

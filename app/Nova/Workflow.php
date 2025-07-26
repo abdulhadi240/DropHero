@@ -57,7 +57,7 @@ class Workflow extends Resource
                     'content_generation' => 'Content Generation',
                     'publishing' => 'Publishing',
                 ])
-                ->sortable()
+                ->sortable()->displayUsingLabels()
                 ->rules('required', 'in:content_generation,publishing'),
 
             Select::make('Status')
@@ -68,7 +68,7 @@ class Workflow extends Resource
                     'completed' => 'Completed',
                     'failed' => 'Failed',
                 ])
-                ->sortable()
+                ->sortable()->displayUsingLabels()
                 ->rules('required', 'in:pending,processing,content_generated,completed,failed'),
 
             Select::make('Language')
@@ -80,7 +80,7 @@ class Workflow extends Resource
                     'it' => 'Italian',
                     'pt' => 'Portuguese',
                 ])
-                ->sortable()
+                ->sortable()->displayUsingLabels()
                 ->rules('required', 'size:2'),
 
             Text::make('Source URL')
