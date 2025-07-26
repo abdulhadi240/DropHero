@@ -27,6 +27,7 @@ class Workflow extends Model
         'facebook_ad_carousel_status',
         'facebook_ad_slideshow_status',
         'facebook_ad_video_status',
+        'facebook_ad_status',
         'images_status',
         'scraping_status',
         'content_saved_status',
@@ -34,12 +35,16 @@ class Workflow extends Model
         'error_message',
         'started_at',
         'completed_at',
+        'generated_content',
+        'publishing_results'
     ];
 
     protected $casts = [
         'configuration' => 'array',
         'result_data' => 'array',
         'detailed_status' => 'array',
+        'generated_content' => 'array',
+        'publishing_results' => 'array',
         'started_at' => 'datetime',
         'completed_at' => 'datetime',
     ];
@@ -102,7 +107,7 @@ class Workflow extends Model
     {
         $this->update([
             'status' => 'completed',
-            'result_data' => $resultData,
+            'detailed_status' => $resultData,
             'completed_at' => now(),
         ]);
     }
@@ -205,7 +210,7 @@ class Workflow extends Model
      * Update detailed status from n8n response.
      */
     public function updateDetailedStatus(array $n8nStatus): void
-    {
+    {   
         $this->update([
             'detailed_status' => $n8nStatus,
             'content_creation_status' => $n8nStatus['content_creation'] ?? null,

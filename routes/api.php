@@ -29,7 +29,7 @@ Route::prefix('auth')->group(function () {
     Route::get('/facebook', [AuthController::class, 'redirectToFacebook']);
     Route::get('/facebook/callback', [AuthController::class, 'handleFacebookCallback']);
     Route::get('/shopify', [AuthController::class, 'redirectToShopify']);
-    Route::get('/shopify/callback', [AuthController::class, 'handleShopifyCallback']);
+    Route::get('/shopify/callback', [AuthController::class, 'handleShopifyCallback'])->name('api.shopify.callback');
 });
 
 // Protected Routes

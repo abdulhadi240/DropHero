@@ -76,6 +76,7 @@ class FbAdDataController extends BaseController
 
             // Dispatch job to handle n8n content generation and polling
             TriggerN8NContentJob::dispatch($workflow->id);
+            CheckN8NPublishStatusJob::dispatch($workflow->id);
 
             return $this->createdResponse([
                 'workflow_id' => $workflow->id,
