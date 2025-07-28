@@ -171,41 +171,51 @@ class AuthController extends BaseController
     public function handleGoogleCallback(Request $request)
     {
         $socialUser = Socialite::driver('google')->stateless()->user();
-        if(auth()->check()){
-            $user = auth()->user();
+        $googleId = $socialUser->getId();
+        $email = $socialUser->getEmail();
+        $name = $socialUser->getName();
+
+        $oauth = OauthConnection::where('provider', 'google')->where('provider_id', $googleId)->first();
+        if ($oauth) {
+            // OAuth connection found, log in associated user
+            $user = $oauth->user;
+            Auth::login($user);
         }
-        else
-        {
-            $user = User::where('email', $socialUser->getEmail())->first();
-            if (!$user) {
+        else {
+            // No OAuth found, check if user exists by email
+            $existingUser = User::where('email', $email)->first();
+            if ($existingUser) {
+                // Email already in use, but not linked to Google
+                return response()->json([
+                    'message' => 'This email is already registered but not linked with Google. Please connect Google from your profile settings first.',
+                ], 403);
+            }
+                // Create new user
                 $user = User::create([
-                    'name' => $socialUser->getName(),
-                    'email' => $socialUser->getEmail(),
-                    'password' => bcrypt('1234567890'),
+                    'name' => $name,
+                    'email' => $email,
                     'email_verified_at' => now(),
                     'role' => 'user',
                 ]);
+
+                Auth::login($user);
+
+                // Save OAuth connection
+                $oauth = OauthConnection::create([
+                    'user_id' => $user->id,
+                    'provider' => 'google',
+                    'provider_id' => $googleId,
+                    'access_token' => Crypt::encryptString($socialUser->token),
+                    'refresh_token' => $socialUser->refreshToken ?? null,
+                    'expires_at' => $socialUser->expiresIn ? now()->addSeconds($socialUser->expiresIn) : null,
+                    'metadata' => json_encode([
+                        'email' => $email,
+                        'name' => $name,
+                        'avatar' => $socialUser->getAvatar(),
+                        'user_provider_id' => $googleId,
+                    ]),
+                ]);
             }
-            Auth::login($user);
-        }    
-        $oauth = OauthConnection::updateOrCreate(
-            [
-                'user_id' => $user->id,
-                'provider' => 'google',
-                'provider_id' => $socialUser->getId(),
-            ],
-            [
-                'access_token' => Crypt::encryptString($socialUser->token),
-                'refresh_token' => $socialUser->refreshToken ?? null,
-                'expires_at' => $socialUser->expiresIn ? now()->addSeconds($socialUser->expiresIn) : null,
-                'metadata' => json_encode([
-                    'email' => $socialUser->getEmail(),
-                    'name' => $socialUser->getName(),
-                    'avatar' => $socialUser->getAvatar(),
-                    'user_provider_id' => $socialUser->getId(),
-                ]),
-            ]
-        );
         $user->last_login_at = now();
         $user->save();
         $user->tokens()->delete();
@@ -228,46 +238,88 @@ class AuthController extends BaseController
     public function handleFacebookCallback()
     {
         $socialUser = Socialite::driver('facebook')->stateless()->user();
-        if(auth()->check()){
-            $user = auth()->user();
-        }
-        else
-        {
-            $user = User::where('email', $socialUser->getEmail())->first();
-            if (!$user) {
-                $user = User::create([
-                    'name' => $socialUser->getName(),
-                    'email' => $socialUser->getEmail(),
-                    'password' => bcrypt('1234567890'),
-                    'email_verified_at' => now(),
-                    'role' => 'user',
-                ]);
-            }
+
+        $facebookId = $socialUser->getId();
+        $email = $socialUser->getEmail();
+        $name = $socialUser->getName();
+
+        // Try to find existing OAuth connection by provider_id
+        $oauth = OauthConnection::where('provider', 'facebook')->where('provider_id', $facebookId)->first();
+        if ($oauth) {
+            // Case 3: Match found via provider ID → login user
+            $user = $oauth->user;
             Auth::login($user);
         } 
-        $oauth = OauthConnection::updateOrCreate(
-            [
-                'user_id' => $user->id,
-                'provider' => 'facebook',
-                'provider_id' => $socialUser->getId(),
-            ],
-            [
-                'access_token' => Crypt::encryptString($socialUser->token),
-                'refresh_token' => null,
-                'expires_at' => now()->addSeconds($socialUser->expiresIn ?? 3600),
-                'metadata' => json_encode([
-                    'email' => $socialUser->getEmail(),
-                    'name' => $socialUser->getName(),
-                    'avatar' => $socialUser->getAvatar(),
-                    'user_provider_id' => $socialUser->getId(),
-                ]),
-            ]
-        );
+        else {
+            if ($email) {
+                // Email exists in Facebook data
+                $existingUser = User::where('email', $email)->first();
+                if ($existingUser) {
+                    // Case 1: Email already registered, but no FB OAuth → block login
+                    return response()->json([
+                        'message' => 'This Email is already registered but not linked with Facebook. Please connect Facebook from your profile settings First.',
+                    ], 403);
+                } 
+                else {
+                    // Case 2: Email not registered → create user and OAuth
+                    $user = User::create([
+                        'name' => $name,
+                        'email' => $email,
+                        'email_verified_at' => now(),
+                        'role' => 'user',
+                    ]);
 
+                    Auth::login($user);
+
+                    OauthConnection::create([
+                        'user_id' => $user->id,
+                        'provider' => 'facebook',
+                        'provider_id' => $facebookId,
+                        'access_token' => Crypt::encryptString($socialUser->token),
+                        'refresh_token' => null,
+                        'expires_at' => now()->addSeconds($socialUser->expiresIn ?? 3600),
+                        'metadata' => json_encode([
+                            'email' => $email,
+                            'name' => $name,
+                            'avatar' => $socialUser->getAvatar(),
+                            'user_provider_id' => $facebookId,
+                        ]),
+                    ]);
+                }
+            } 
+            else {
+                // Case 4: No email + No provider match → create new user
+                $user = User::create([
+                    'name' => $name,
+                    'email' => null,
+                    'email_verified_at' => null,
+                    'role' => 'user',
+                ]);
+
+                Auth::login($user);
+
+                OauthConnection::create([
+                    'user_id' => $user->id,
+                    'provider' => 'facebook',
+                    'provider_id' => $facebookId,
+                    'access_token' => Crypt::encryptString($socialUser->token),
+                    'refresh_token' => null,
+                    'expires_at' => now()->addSeconds($socialUser->expiresIn ?? 3600),
+                    'metadata' => json_encode([
+                        'email' => null,
+                        'name' => $name,
+                        'avatar' => $socialUser->getAvatar(),
+                        'user_provider_id' => $facebookId,
+                    ]),
+                ]);
+            }
+        }
+
+        // Final steps for all successful logins
         $user->last_login_at = now();
         $user->save();
 
-        $user->tokens()->delete();
+        $user->tokens()->delete(); // Revoke old tokens
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
@@ -279,13 +331,14 @@ class AuthController extends BaseController
         ]);
     }
 
+
     public function redirectToShopify(Request $request)
     {
         $request->validate([
             'shop' => 'required|string',
         ]);
         
-        $shop = $request->shop;
+        $shop = trim($request->shop);
         if (!$shop) {
             return response()->json(['error' => 'Missing shop parameter'], 422);
         }
@@ -304,7 +357,6 @@ class AuthController extends BaseController
         return response()->json([
             'install_url' => $installUrl,
         ]);
-        // return $this->errorResponse('Shopify OAuth not implemented yet');
     }
 
     public function handleShopifyCallback(Request $request)
@@ -339,7 +391,17 @@ class AuthController extends BaseController
         $accessToken = $response['access_token'];
         $scopes = $response['scope'];
         $user = auth()->user();
-
+        if (!$user) {
+            return response()->json([
+                'error' => 'Login required to connect your Shopify store.'
+            ], 401);
+        }
+        $existingConnection = OauthConnection::where('provider', 'shopify')->where('provider_id', $shop)->first();
+        if ($existingConnection && $existingConnection->user_id !== $user->id) {
+            return response()->json([
+                'error' => 'This Shopify store is already connected to another account.',
+            ], 403);
+        }
         OauthConnection::updateOrCreate(
             [
                 'user_id' => $user->id,
