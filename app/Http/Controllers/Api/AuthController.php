@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends BaseController
 {
@@ -186,11 +187,46 @@ class AuthController extends BaseController
                 // No OAuth found, check if user exists by email
                 $existingUser = User::where('email', $email)->first();
                 if ($existingUser) {
-                    // Email already in use, but not linked to Google
-                    $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
-                    return redirect()->away(
-                        "{$frontendUrl}/auth/callback?error=" . urlencode('This email is already registered but not linked with Google. Please connect Google from your profile settings first.') . "&success=false"
-                    );
+                    $token = PersonalAccessToken::where('tokenable_type', User::class)->where('tokenable_id', $existingUser->id)->latest()->get();
+                    if ($token) {
+                        $existingUser->tokens()->delete();
+                        Auth::login($existingUser);
+                        $newToken = $existingUser->createToken('auth_token')->plainTextToken;
+                        $oauth = OauthConnection::updateOrCreate([
+                            'user_id' => $existingUser->id,
+                            'provider' => 'google',
+                            'provider_id' => $googleId,
+                            'access_token' => Crypt::encryptString($socialUser->token),
+                            'refresh_token' =>  $socialUser->refreshToken ?? null,
+                            'expires_at' => null,
+                            'metadata' => [
+                                'email' => $email,
+                                'name' => $name,
+                                'avatar' => $socialUser->getAvatar(),
+                                'user_provider_id' => $googleId,
+                            ],
+                        ]);
+                        // return response()->json([
+                        //     'message' => 'Google account linked to your profile successfully!',
+                        //     'user' => $existingUser,
+                        //     'oauth_connection' => $oauth,
+                        //     'token' => $newToken,
+                        //     'token_type' => 'Bearer'
+                        // ]);
+                        $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
+                        return redirect()->away(
+                            "{$frontendUrl}/auth/callback?token=" . urlencode($newToken) . 
+                            "&user_id={$user->id}&success=true&provider=google"
+                        );
+                    }
+                    else
+                    {
+                        // Email already in use, but not linked to Google
+                        $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
+                        return redirect()->away(
+                            "{$frontendUrl}/auth/callback?error=" . urlencode('This email is already registered but not linked with Google. Please connect Google from your profile settings first.') . "&success=false"
+                        );
+                    }
                 }
                 // Create new user
                 $user = User::create([
@@ -211,12 +247,12 @@ class AuthController extends BaseController
                     'access_token' => Crypt::encryptString($socialUser->token),
                     'refresh_token' => $socialUser->refreshToken ?? null,
                     'expires_at' => $socialUser->expiresIn ? now()->addSeconds($socialUser->expiresIn) : null,
-                    'metadata' => json_encode([
+                    'metadata' => [
                         'email' => $email,
                         'name' => $name,
                         'avatar' => $socialUser->getAvatar(),
                         'user_provider_id' => $googleId,
-                    ]),
+                    ],
                 ]);
             }
             
@@ -267,11 +303,45 @@ class AuthController extends BaseController
                     // Email exists in Facebook data
                     $existingUser = User::where('email', $email)->first();
                     if ($existingUser) {
-                        // Case 1: Email already registered, but no FB OAuth → block login
-                        $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
-                        return redirect()->away(
-                            "{$frontendUrl}/auth/callback?error=" . urlencode('This Email is already registered but not linked with Facebook. Please connect Facebook from your profile settings First.') . "&success=false"
-                        );
+                        $token = PersonalAccessToken::where('tokenable_type', User::class)->where('tokenable_id', $existingUser->id)->latest()->get();
+                        if ($token) {
+                            $existingUser->tokens()->delete();
+                            Auth::login($existingUser);
+                            $newToken = $existingUser->createToken('auth_token')->plainTextToken;
+                            $oauth = OauthConnection::updateOrCreate([
+                                'user_id' => $existingUser->id,
+                                'provider' => 'facebook',
+                                'provider_id' => $facebookId,
+                                'access_token' => Crypt::encryptString($socialUser->token),
+                                'refresh_token' =>  $socialUser->refreshToken ?? null,
+                                'expires_at' => null,
+                                'metadata' => [
+                                    'email' => $email,
+                                    'name' => $name,
+                                    'avatar' => $socialUser->getAvatar(),
+                                    'user_provider_id' => $facebookId,
+                                ],
+                            ]);
+                            // return response()->json([
+                            //     'message' => 'Facebook account linked to your profile successfully!',
+                            //     'user' => $existingUser,
+                            //     'oauth_connection' => $oauth,
+                            //     'token' => $newToken,
+                            //     'token_type' => 'Bearer'
+                            // ]);
+                            $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
+                            return redirect()->away(
+                                "{$frontendUrl}/auth/callback?token=" . urlencode($newToken) . 
+                                "&user_id={$user->id}&success=true&provider=facebook"
+                            );
+                        }
+                        else{
+                            // Case 1: Email already registered, but no FB OAuth → block login
+                            $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
+                            return redirect()->away(
+                                "{$frontendUrl}/auth/callback?error=" . urlencode('This Email is already registered but not linked with Facebook. Please connect Facebook from your profile settings First.') . "&success=false"
+                            );
+                        }
                     } 
                     else {
                         // Case 2: Email not registered → create user and OAuth
@@ -292,12 +362,12 @@ class AuthController extends BaseController
                             'access_token' => Crypt::encryptString($socialUser->token),
                             'refresh_token' => null,
                             'expires_at' => now()->addSeconds($socialUser->expiresIn ?? 3600),
-                            'metadata' => json_encode([
+                            'metadata' => [
                                 'email' => $email,
                                 'name' => $name,
                                 'avatar' => $socialUser->getAvatar(),
                                 'user_provider_id' => $facebookId,
-                            ]),
+                            ],
                         ]);
                     }
                 } 
@@ -320,12 +390,12 @@ class AuthController extends BaseController
                         'access_token' => Crypt::encryptString($socialUser->token),
                         'refresh_token' => null,
                         'expires_at' => now()->addSeconds($socialUser->expiresIn ?? 3600),
-                        'metadata' => json_encode([
+                        'metadata' => [
                             'email' => null,
                             'name' => $name,
                             'avatar' => $socialUser->getAvatar(),
                             'user_provider_id' => $facebookId,
-                        ]),
+                        ],
                     ]);
                 }
             }
@@ -358,22 +428,31 @@ class AuthController extends BaseController
     {
         $request->validate([
             'shop' => 'required|string',
+            'redirect_to' => 'required|string',
         ]);
         
         $shop = trim($request->shop);
         if (!$shop) {
             return response()->json(['error' => 'Missing shop parameter'], 422);
         }
+        $user = auth()->user();
+        if (!$user) {
+            return response()->json(['error' => 'Invalid user'], 404);
+        }
         $clientId = config('services.shopify.key');
-        $scopes = 'read_products,write_orders';
+        $scopes = 'read_products,write_products,read_orders';
         $redirectUri = route('api.shopify.callback');
-        $state = csrf_token();
+        $statePayload = base64_encode(json_encode([
+            'user_id' => $user->id,
+            'token' => hash_hmac('sha256', $user->id, config('app.key')),
+            'redirect_to' => trim($request->redirect_to),
+        ]));
 
         $installUrl = "https://{$shop}/admin/oauth/authorize?" . http_build_query([
             'client_id' => $clientId,
             'scope' => $scopes,
             'redirect_uri' => $redirectUri,
-            'state' => $state,
+            'state' => $statePayload
         ]);
 
         return response()->json([
@@ -386,19 +465,37 @@ class AuthController extends BaseController
         $shop = $request->query('shop');
         $code = $request->query('code');
         $hmac = $request->query('hmac');
+        $state = $request->query('state');
 
         if (!$shop || !$code || !$hmac) {
             return response()->json(['error' => 'Missing required parameters'], 400);
         }
         // Validate HMAC
-        $params = $request->except(['hmac', 'signature']);
+        $params = $request->query();
+        $hmac = $params['hmac'];
+        unset($params['hmac'], $params['signature']);
         ksort($params);
-        $query = http_build_query($params);
-        $secret = config('services.shopify.secret');
-        $calculatedHmac = hash_hmac('sha256', $query, $secret);
+        $message = collect($params)->map(function ($value, $key) {
+            return $key . '=' . $value;
+        })->implode('&');
+        $calculatedHmac = hash_hmac('sha256', $message, config('services.shopify.secret'));
 
         if (!hash_equals($hmac, $calculatedHmac)) {
             return response()->json(['error' => 'Invalid HMAC'], 403);
+        }
+
+        $stateData = json_decode(base64_decode($state), true);
+        $redirectTo = $stateData['redirect_to'];
+        $userId = $stateData['user_id'] ?? null;
+        $token = $stateData['token'] ?? null;
+
+         if (!$userId || !hash_equals(hash_hmac('sha256', $userId, config('app.key')), $token)) {
+            return response()->json(['error' => 'Invalid or tampered state token'], 403);
+        }
+
+        $user = User::find($userId);
+        if (!$user) {
+            return response()->json(['error' => 'User not found'], 404);
         }
         // Exchange code for access token
         $response = Http::post("https://{$shop}/admin/oauth/access_token", [
@@ -412,18 +509,9 @@ class AuthController extends BaseController
         }
         $accessToken = $response['access_token'];
         $scopes = $response['scope'];
-        $user = auth()->user();
-        if (!$user) {
-            return response()->json([
-                'error' => 'Login required to connect your Shopify store.'
-            ], 401);
-        }
+
         $existingConnection = OauthConnection::where('provider', 'shopify')->where('provider_id', $shop)->first();
-        if ($existingConnection && $existingConnection->user_id !== $user->id) {
-            return response()->json([
-                'error' => 'This Shopify store is already connected to another account.',
-            ], 403);
-        }
+    
         OauthConnection::updateOrCreate(
             [
                 'user_id' => $user->id,
@@ -434,17 +522,20 @@ class AuthController extends BaseController
                 'access_token' => Crypt::encryptString($accessToken),
                 'refresh_token' => null,
                 'expires_at' => null,
-                'metadata' => json_encode([
+                'metadata' => [
                     'scopes' => $scopes,
                     'shop' => $shop,
-                ]),
+                ],
             ]
         );
-        
-        return response()->json([
-            'message' => 'Shop connected successfully!',
-            'shop' => $shop,
-            'access_token' => $accessToken,
-        ]);
+        $user->tokens()->delete();
+        $newToken = $user->createToken('auth_token')->plainTextToken;
+        return redirect()->away("{$redirectTo}?data=" .  urlencode(json_encode([
+            'token'    => $newToken,
+            'user_id'  => $user->id,
+            'success'  => true,
+            'provider' => 'shopify',
+            'message'  => 'Shop connected successfully!',
+        ])));
     }
 } 
