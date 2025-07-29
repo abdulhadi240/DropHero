@@ -188,7 +188,7 @@ class AuthController extends BaseController
                 $existingUser = User::where('email', $email)->first();
                 if ($existingUser) {
                     $token = PersonalAccessToken::where('tokenable_type', User::class)->where('tokenable_id', $existingUser->id)->latest()->get();
-                    if ($token) {
+                    if ($token->isNotEmpty()) {
                         $existingUser->tokens()->delete();
                         Auth::login($existingUser);
                         $newToken = $existingUser->createToken('auth_token')->plainTextToken;
@@ -216,7 +216,7 @@ class AuthController extends BaseController
                         $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
                         return redirect()->away(
                             "{$frontendUrl}/auth/callback?token=" . urlencode($newToken) . 
-                            "&user_id={$user->id}&success=true&provider=google"
+                            "&user_id={$existingUser->id}&success=true&provider=google"
                         );
                     }
                     else
@@ -246,7 +246,7 @@ class AuthController extends BaseController
                     'provider_id' => $googleId,
                     'access_token' => Crypt::encryptString($socialUser->token),
                     'refresh_token' => $socialUser->refreshToken ?? null,
-                    'expires_at' => $socialUser->expiresIn ? now()->addSeconds($socialUser->expiresIn) : null,
+                    'expires_at' => null,
                     'metadata' => [
                         'email' => $email,
                         'name' => $name,
@@ -304,7 +304,7 @@ class AuthController extends BaseController
                     $existingUser = User::where('email', $email)->first();
                     if ($existingUser) {
                         $token = PersonalAccessToken::where('tokenable_type', User::class)->where('tokenable_id', $existingUser->id)->latest()->get();
-                        if ($token) {
+                        if ($token->isNotEmpty()) {
                             $existingUser->tokens()->delete();
                             Auth::login($existingUser);
                             $newToken = $existingUser->createToken('auth_token')->plainTextToken;
@@ -360,8 +360,8 @@ class AuthController extends BaseController
                             'provider' => 'facebook',
                             'provider_id' => $facebookId,
                             'access_token' => Crypt::encryptString($socialUser->token),
-                            'refresh_token' => null,
-                            'expires_at' => now()->addSeconds($socialUser->expiresIn ?? 3600),
+                            'refresh_token' =>  $socialUser->refreshToken ?? null,
+                            'expires_at' => null,
                             'metadata' => [
                                 'email' => $email,
                                 'name' => $name,
@@ -388,8 +388,8 @@ class AuthController extends BaseController
                         'provider' => 'facebook',
                         'provider_id' => $facebookId,
                         'access_token' => Crypt::encryptString($socialUser->token),
-                        'refresh_token' => null,
-                        'expires_at' => now()->addSeconds($socialUser->expiresIn ?? 3600),
+                        'refresh_token' =>  $socialUser->refreshToken ?? null,
+                        'expires_at' => null,
                         'metadata' => [
                             'email' => null,
                             'name' => $name,
@@ -524,7 +524,7 @@ class AuthController extends BaseController
                 'expires_at' => null,
                 'metadata' => [
                     'scopes' => $scopes,
-                    'shop' => $shop,
+                    'shop_domain' => $shop,
                 ],
             ]
         );

@@ -55,10 +55,11 @@ class Workflow extends Resource
             Select::make('Type')
                 ->options([
                     'content_generation' => 'Content Generation',
-                    'publishing' => 'Publishing',
+                    'data_scraping' => 'Data Scraping',
+                    'ad_creation' => 'Ad Creation',
                 ])
                 ->sortable()->displayUsingLabels()
-                ->rules('required', 'in:content_generation,publishing'),
+                ->rules('required', 'in:content_generation,data_scraping,ad_creation'),
 
             Select::make('Status')
                 ->options([

@@ -81,7 +81,7 @@ class OauthConnection extends Resource
 
             DateTime::make('Token Expires At','expires_at')
                 ->sortable()
-                ->nullable()
+                ->nullable()->hideFromIndex()
                 ->help('When the access token expires'),
 
             Code::make('Metadata')
@@ -89,13 +89,6 @@ class OauthConnection extends Resource
                 ->nullable()
                 ->hideFromIndex()
                 ->help('Additional provider-specific data (JSON)'),
-
-            Boolean::make('Is Active', function()
-                {
-                    return true;
-                })
-                ->sortable()
-                ->help('Whether this connection is currently active'),
 
             DateTime::make('Created At')
                 ->sortable()

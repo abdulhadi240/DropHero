@@ -50,7 +50,7 @@ class FbAdDataController extends BaseController
                     'shopify_publish' => $user->auto_publish_shopify,
                     'meta_publish' => $user->auto_publish_meta,
                     'shopify_store' => $user->shopifyConnection?->metadata['shop_domain'] ?? null,
-                    'meta_ad_account' => $user->facebookConnection?->metadata['ad_account_id'] ?? null,
+                    'meta_ad_account' => $user->facebookConnection?->metadata['user_provider_id'] ?? null,
                 ],
                 'started_at' => now(),
             ]);
@@ -205,12 +205,10 @@ class FbAdDataController extends BaseController
     {
         try {
             $user = auth()->user();
-            $workflow = Workflow::where('user_id', $user->id)
-                ->with('fbAdData')
-                ->findOrFail($workflowId);
+            $workflow = Workflow::where('user_id', $user->id)->with('fbAdData')->findOrFail($workflowId);
 
             // Check if workflow is ready for publishing
-            if ($workflow->status !== 'content_generated') {
+            if ($workflow->status !== 'completed') {
                 return $this->validationErrorResponse([], 'Workflow must have generated content before publishing');
             }
 
@@ -224,10 +222,11 @@ class FbAdDataController extends BaseController
 
             // Update workflow status
             $workflow->update([
-                'status' => 'publishing',
+                'type' => 'ad_creation',
+                'status' => 'processing',
                 'configuration' => array_merge($workflow->configuration ?? [], [
                     'shopify_store' => $user->shopifyConnection?->metadata['shop_domain'] ?? null,
-                    'meta_ad_account' => $user->facebookConnection?->metadata['ad_account_id'] ?? null,
+                    'meta_ad_account' => $user->facebookConnection?->metadata['user_provider_id'] ?? null,
                 ])
             ]);
 
