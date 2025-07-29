@@ -25,10 +25,10 @@ class StoreFbAdDataRequest extends FormRequest
             'description' => 'nullable|string|max:5000',
             'media_type' => 'nullable|in:image,video,carousel',
             'media_urls' => 'nullable|array',
-            'media_urls.*' => 'nullable|url|max:500',
-            'landing_url' => 'nullable|url|max:500',
+            'media_urls.*' => 'nullable|url|max:5000',
+            'landing_url' => 'nullable|url|max:1000',
             'advertiser_name' => 'nullable|string|max:255',
-            'source_url' => 'nullable|url|max:500',
+            'source_url' => 'nullable|url|max:1000',
             'scraped_data' => 'nullable|array',
         ];
     }
