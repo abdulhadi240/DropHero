@@ -5,7 +5,7 @@ use App\Http\Controllers\Api\FbAdDataController;
 use App\Http\Controllers\Api\WorkflowController;
 // use App\Http\Controllers\Api\PaymentController;
 // use App\Http\Controllers\Api\SubscriptionController;
-// use App\Http\Controllers\Api\WebhookController;
+use App\Http\Controllers\Api\WebhookController;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -84,8 +84,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // });
 });
 
-// Webhook Routes (commented out until controllers are created)
-// Route::prefix('webhooks')->group(function () {
-//     Route::post('/paddle', [WebhookController::class, 'handlePaddleWebhook']);
-//     Route::post('/n8n', [WebhookController::class, 'handleN8NWebhook']);
-// });
+Route::prefix('webhooks')->group(function () {
+    // Route::post('/paddle', [WebhookController::class, 'handlePaddleWebhook']);
+    Route::post('/n8n', [WebhookController::class, 'handleN8NWebhook']);
+});
