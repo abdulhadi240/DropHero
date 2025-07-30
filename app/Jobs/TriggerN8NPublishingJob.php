@@ -10,6 +10,8 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Contracts\Encryption\DecryptException;
 
 class TriggerN8NPublishingJob implements ShouldQueue
 {
@@ -29,6 +31,21 @@ class TriggerN8NPublishingJob implements ShouldQueue
             Log::error('No FB ad data found for workflow', ['workflow_id' => $this->workflowId]);
             return;
         }
+        $shopifyToken = $workflow->user->shopifyConnection;
+        $facebookToken = $workflow->user->facebookConnection;
+        $shopifyAccessToken = null;
+        $facebookAccessToken = null;
+        try {
+            $shopifyAccessToken = $shopifyToken ? Crypt::decryptString($shopifyToken->access_token) : null;
+        } catch (DecryptException $e) {
+            Log::warning("Failed to decrypt Shopify token for user {$workflow->user_id}: " . $e->getMessage());
+        }
+
+        try {
+            $facebookAccessToken = $facebookToken ? Crypt::decryptString($facebookToken->access_token) : null;
+        } catch (DecryptException $e) {
+            Log::warning("Failed to decrypt Facebook token for user {$workflow->user_id}: " . $e->getMessage());
+        }
 
         $fbAdData = $workflow->fbAdData;
         $payload = [
@@ -43,10 +60,10 @@ class TriggerN8NPublishingJob implements ShouldQueue
                 'PRICE' => $workflow->configuration['price'] ?? null,
                 'IMAGE 1' => $fbAdData->media_urls[0] ?? null,
                 'SHOPIFY URL' => $workflow->configuration['shopify_store'] ?? null,
-                'X-Shopify-Access-Token' => $workflow->configuration['shopify_access_token'] ?? null,
-                'FACEBOOK ACCESS TOKEN' => $workflow->configuration['meta_access_token'] ?? null,
+                'X-Shopify-Access-Token' => $shopifyAccessToken,
+                'FACEBOOK ACCESS TOKEN' => $facebookAccessToken,
                 'ACT ID' => $workflow->configuration['meta_ad_account'] ?? null,
-                'PAGE ID' => $workflow->configuration['meta_page_id'] ?? null,
+                'PAGE ID' => $workflow->configuration['page_id'] ?? null,
             ]
         ];
         $payload = $this->nullsToEmptyStrings($payload);
