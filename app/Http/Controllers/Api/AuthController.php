@@ -279,7 +279,8 @@ class AuthController extends BaseController
 
     public function redirectToFacebook()
     {
-        return Socialite::driver('facebook')->stateless()->redirect();
+        return Socialite::driver('facebook')->scopes(['email','public_profile','ads_read','business_management','pages_read_engagement'
+            ,'pages_manage_ads','pages_show_list',])->stateless()->redirect();
     }
 
     public function handleFacebookCallback()
@@ -291,18 +292,13 @@ class AuthController extends BaseController
             $email = $socialUser->getEmail();
             $name = $socialUser->getName();
             $accessToken = $socialUser->token;
-            $adAccounts = Http::get('https://graph.facebook.com/v19.0/me/adaccounts', [
-                'access_token' => $accessToken,
-            ])->json()['data'] ?? [];
-
+            $adAccounts = Http::withToken($accessToken)->get('https://graph.facebook.com/v23.0/me/adaccounts')->json()['data'] ?? [];
             $metaAdAccount = $adAccounts[0]['id'] ?? null;
-
             // Fetch Page ID
-            $pages = Http::get('https://graph.facebook.com/v19.0/me/accounts', [
-                'access_token' => $accessToken,
-            ])->json()['data'] ?? [];
-
+            $pages = Http::withToken($accessToken)->get('https://graph.facebook.com/v23.0/me/accounts')->json()['data'] ?? [];
             $pageId = $pages[0]['id'] ?? null;
+            $allAdAccountIds = array_column($adAccounts, 'id');
+            $allPageIds = array_column($pages, 'id');
             // Try to find existing OAuth connection by provider_id
             $oauth = OauthConnection::where('provider', 'facebook')->where('provider_id', $facebookId)->first();
             if ($oauth) {
@@ -334,6 +330,8 @@ class AuthController extends BaseController
                                     'user_provider_id' => $facebookId,
                                     'meta_ad_account' => $metaAdAccount,
                                     'page_id' => $pageId,
+                                    'all_ad_account_ids' => $allAdAccountIds,
+                                    'all_page_ids' => $allPageIds,
                                 ],
                             ]);
                             // return response()->json([
@@ -346,7 +344,7 @@ class AuthController extends BaseController
                             $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
                             return redirect()->away(
                                 "{$frontendUrl}/auth/callback?token=" . urlencode($newToken) . 
-                                "&user_id={$user->id}&success=true&provider=facebook"
+                                "&user_id={$existingUser->id}&success=true&provider=facebook"
                             );
                         }
                         else{
@@ -383,6 +381,8 @@ class AuthController extends BaseController
                                 'user_provider_id' => $facebookId,
                                 'meta_ad_account' => $metaAdAccount,
                                 'page_id' => $pageId,
+                                'all_ad_account_ids' => $allAdAccountIds,
+                                'all_page_ids' => $allPageIds,
                             ],
                         ]);
                     }
@@ -413,6 +413,8 @@ class AuthController extends BaseController
                             'user_provider_id' => $facebookId,
                             'meta_ad_account' => $metaAdAccount,
                             'page_id' => $pageId,
+                            'all_ad_account_ids' => $allAdAccountIds,
+                            'all_page_ids' => $allPageIds,
                         ],
                     ]);
                 }
