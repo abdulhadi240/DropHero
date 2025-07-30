@@ -55,7 +55,7 @@ class FetchN8NContentJob implements ShouldQueue
              $workflow->update([
                     'generated_content' => $data,
                 ]);
-            // CheckN8NPublishStatusJob::dispatch($workflow->id);
+            CheckN8NPublishStatusJob::dispatch($workflow->id);
             // Update detailed status
             $workflow->updateDetailedStatus($statusData);
             

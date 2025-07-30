@@ -77,11 +77,11 @@ class CheckN8NPublishStatusJob implements ShouldQueue
         }
 
         // 4. Continue polling if not finished and attempts remaining
-        if ($this->attempts() < $this->tries) {
-            self::dispatch($workflow->id)->delay(now()->addSeconds($this->backoff[min($this->attempts(), count($this->backoff)-1)]));
-        } else {
-            $workflow->update(['status' => 'failed']);
-        }
+        // if ($this->attempts() < $this->tries) {
+        //     self::dispatch($workflow->id)->delay(now()->addSeconds($this->backoff[min($this->attempts(), count($this->backoff)-1)]));
+        // } else {
+        //     $workflow->update(['status' => 'failed']);
+        // }
     }
 
     /**
