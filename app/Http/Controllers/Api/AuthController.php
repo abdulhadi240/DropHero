@@ -423,148 +423,59 @@ class AuthController extends BaseController
 
     public function handleFacebookAdsCallback()
     {
-        try {
+        try 
+        {
             $socialUser = Socialite::driver('facebook')->stateless()->user();
 
             $facebookId = $socialUser->getId();
             $email = $socialUser->getEmail();
             $name = $socialUser->getName();
             $accessToken = $socialUser->token;
-            $adAccounts = Http::withToken($accessToken)->get('https://graph.facebook.com/v23.0/me/adaccounts')->json()['data'] ?? [];
+            //Ads Account
+            $adAccountsResponse = Http::withToken($accessToken)->get('https://graph.facebook.com/v23.0/me/adaccounts')->json();
+            $adAccounts = $adAccountsResponse['data'] ?? [];
             $metaAdAccount = $adAccounts[0]['id'] ?? null;
-            // Fetch Page ID
-            $pages = Http::withToken($accessToken)->get('https://graph.facebook.com/v23.0/me/accounts')->json()['data'] ?? [];
-            $pageId = $pages[0]['id'] ?? null;
             $allAdAccountIds = array_column($adAccounts, 'id');
+            // Fetch Page ID
+            $pagesResponse = Http::withToken($accessToken)->get('https://graph.facebook.com/v23.0/me/accounts')->json();
+            $pages = $pagesResponse['data'] ?? [];
+            $pageId = $pages[0]['id'] ?? null;
             $allPageIds = array_column($pages, 'id');
-            // Try to find existing OAuth connection by provider_id
-            $oauth = OauthConnection::where('provider', 'facebook')->where('provider_id', $facebookId)->first();
-            if ($oauth) {
-                // Case 3: Match found via provider ID → login user
-                $user = $oauth->user;
-                Auth::login($user);
-            } 
-            else {
-                if ($email) {
-                    // Email exists in Facebook data
-                    $existingUser = User::where('email', $email)->first();
-                    if ($existingUser) {
-                        $token = PersonalAccessToken::where('tokenable_type', User::class)->where('tokenable_id', $existingUser->id)->latest()->get();
-                        if ($token->isNotEmpty()) {
-                            $existingUser->tokens()->delete();
-                            Auth::login($existingUser);
-                            $newToken = $existingUser->createToken('auth_token')->plainTextToken;
-                            $oauth = OauthConnection::updateOrCreate([
-                                'user_id' => $existingUser->id,
-                                'provider' => 'facebook',
-                                'provider_id' => $facebookId,
-                                'access_token' => Crypt::encryptString($socialUser->token),
-                                'refresh_token' =>  $socialUser->refreshToken ?? null,
-                                'expires_at' => null,
-                                'metadata' => [
-                                    'email' => $email,
-                                    'name' => $name,
-                                    'avatar' => $socialUser->getAvatar(),
-                                    'user_provider_id' => $facebookId,
-                                    'meta_ad_account' => $metaAdAccount,
-                                    'page_id' => $pageId,
-                                    'all_ad_account_ids' => $allAdAccountIds,
-                                    'all_page_ids' => $allPageIds,
-                                ],
-                            ]);
-                            $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
-                            return redirect()->away(
-                                "{$frontendUrl}/auth/callback?token=" . urlencode($newToken) . 
-                                "&user_id={$existingUser->id}&success=true&provider=facebook"
-                            );
-                        }
-                        else{
-                            // Case 1: Email already registered, but no FB OAuth → block login
-                            $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
-                            return redirect()->away(
-                                "{$frontendUrl}/auth/callback?error=" . urlencode('This Email is already registered but not linked with Facebook. Please connect Facebook from your profile settings First.') . "&success=false"
-                            );
-                        }
-                    } 
-                    else {
-                        // Case 2: Email not registered → create user and OAuth
-                        $user = User::create([
-                            'name' => $name,
-                            'email' => $email,
-                            'email_verified_at' => now(),
-                            'role' => 'user',
-                            'credits' => 5, // Default credits
-                        ]);
 
-                        Auth::login($user);
-
-                        $oauth = OauthConnection::create([
-                            'user_id' => $user->id,
-                            'provider' => 'facebook',
-                            'provider_id' => $facebookId,
-                            'access_token' => Crypt::encryptString($socialUser->token),
-                            'refresh_token' =>  $socialUser->refreshToken ?? null,
-                            'expires_at' => null,
-                            'metadata' => [
-                                'email' => $email,
-                                'name' => $name,
-                                'avatar' => $socialUser->getAvatar(),
-                                'user_provider_id' => $facebookId,
-                                'meta_ad_account' => $metaAdAccount,
-                                'page_id' => $pageId,
-                                'all_ad_account_ids' => $allAdAccountIds,
-                                'all_page_ids' => $allPageIds,
-                            ],
-                        ]);
-                    }
-                } 
-                else {
-                    // Case 4: No email + No provider match → create new user
-                    $user = User::create([
-                        'name' => $name,
-                        'email' => null,
-                        'email_verified_at' => null,
-                        'role' => 'user',
-                        'credits' => 5, // Default credits
-                    ]);
-
-                    Auth::login($user);
-
-                    $oauth = OauthConnection::create([
-                        'user_id' => $user->id,
-                        'provider' => 'facebook',
-                        'provider_id' => $facebookId,
-                        'access_token' => Crypt::encryptString($socialUser->token),
-                        'refresh_token' =>  $socialUser->refreshToken ?? null,
-                        'expires_at' => null,
-                        'metadata' => [
-                            'email' => null,
-                            'name' => $name,
-                            'avatar' => $socialUser->getAvatar(),
-                            'user_provider_id' => $facebookId,
-                            'meta_ad_account' => $metaAdAccount,
-                            'page_id' => $pageId,
-                            'all_ad_account_ids' => $allAdAccountIds,
-                            'all_page_ids' => $allPageIds,
-                        ],
-                    ]);
-                }
+            $user = auth()->user();
+            if (!$user) {
+                return response()->json(['error' => 'User not authenticated.'], 401);
             }
-
-            // Final steps for all successful logins
-            $user->last_login_at = now();
-            $user->save();
-
+            OauthConnection::updateOrCreate(
+                [
+                    'provider' => 'facebook',
+                    'provider_id' => $facebookId,
+                    'user_id' => $user->id
+                ],
+                [
+                    'access_token' => Crypt::encryptString($accessToken),
+                    'refresh_token' => $socialUser->refreshToken ?? null,
+                    'expires_at' => null,
+                    'metadata' => [
+                        'email' => $email,
+                        'name' => $name,
+                        'avatar' => $socialUser->getAvatar(),
+                        'user_provider_id' => $facebookId,
+                        'meta_ad_account' => $metaAdAccount,
+                        'page_id' => $pageId,
+                        'all_ad_account_ids' => $allAdAccountIds,
+                        'all_page_ids' => $allPageIds,
+                    ],
+                ]
+            );
             $user->tokens()->delete(); // Revoke old tokens
             $token = $user->createToken('auth_token')->plainTextToken;
-
-            // Redirect to frontend with success
             $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
             return redirect()->away(
                 "{$frontendUrl}/auth/callback?token=" . urlencode($token) . 
                 "&user_id={$user->id}&success=true&provider=facebook"
             );
-            
+                
         } catch (\Exception $e) {
             // Redirect to frontend with error
             $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
