@@ -290,7 +290,19 @@ class AuthController extends BaseController
             $facebookId = $socialUser->getId();
             $email = $socialUser->getEmail();
             $name = $socialUser->getName();
+            $accessToken = $socialUser->token;
+            $adAccounts = Http::get('https://graph.facebook.com/v19.0/me/adaccounts', [
+                'access_token' => $accessToken,
+            ])->json()['data'] ?? [];
 
+            $metaAdAccount = $adAccounts[0]['id'] ?? null;
+
+            // Fetch Page ID
+            $pages = Http::get('https://graph.facebook.com/v19.0/me/accounts', [
+                'access_token' => $accessToken,
+            ])->json()['data'] ?? [];
+
+            $pageId = $pages[0]['id'] ?? null;
             // Try to find existing OAuth connection by provider_id
             $oauth = OauthConnection::where('provider', 'facebook')->where('provider_id', $facebookId)->first();
             if ($oauth) {
@@ -320,6 +332,8 @@ class AuthController extends BaseController
                                     'name' => $name,
                                     'avatar' => $socialUser->getAvatar(),
                                     'user_provider_id' => $facebookId,
+                                    'meta_ad_account' => $metaAdAccount,
+                                    'page_id' => $pageId,
                                 ],
                             ]);
                             // return response()->json([
@@ -367,6 +381,8 @@ class AuthController extends BaseController
                                 'name' => $name,
                                 'avatar' => $socialUser->getAvatar(),
                                 'user_provider_id' => $facebookId,
+                                'meta_ad_account' => $metaAdAccount,
+                                'page_id' => $pageId,
                             ],
                         ]);
                     }
@@ -395,6 +411,8 @@ class AuthController extends BaseController
                             'name' => $name,
                             'avatar' => $socialUser->getAvatar(),
                             'user_provider_id' => $facebookId,
+                            'meta_ad_account' => $metaAdAccount,
+                            'page_id' => $pageId,
                         ],
                     ]);
                 }

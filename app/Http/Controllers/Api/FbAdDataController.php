@@ -50,7 +50,7 @@ class FbAdDataController extends BaseController
                     'shopify_publish' => $user->auto_publish_shopify,
                     'meta_publish' => $user->auto_publish_meta,
                     'shopify_store' => $user->shopifyConnection?->metadata['shop_domain'] ?? null,
-                    'meta_ad_account' => $user->facebookConnection?->metadata['user_provider_id'] ?? null,
+                    'meta_ad_account' => $user->facebookConnection?->metadata['meta_ad_account'] ?? null,
                 ],
                 'started_at' => now(),
             ]);
@@ -226,7 +226,7 @@ class FbAdDataController extends BaseController
                 'status' => 'processing',
                 'configuration' => array_merge($workflow->configuration ?? [], [
                     'shopify_store' => $user->shopifyConnection?->metadata['shop_domain'] ?? null,
-                    'meta_ad_account' => $user->facebookConnection?->metadata['user_provider_id'] ?? null,
+                    'meta_ad_account' => $user->facebookConnection?->metadata['meta_ad_account'] ?? null,
                 ])
             ]);
 

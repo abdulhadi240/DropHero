@@ -17,7 +17,7 @@ class WebhookController extends BaseController
         if (! $workflow) {
             return response()->json([
                 'success' => false,
-                'message' => 'Workflow not found.',
+                'message' => 'Workflow Not Found.',
             ], 404);
         }
 

@@ -64,7 +64,7 @@ class FetchN8NContentJob implements ShouldQueue
                 $workflow->update([
                     // 'result_data' => $data,
                     'result_data' => null,
-                    'status' => 'content_generated',
+                    'status' => 'completed',
                     'completed_at' => now(),
                 ]);
                 Log::info('Content creation finished for workflow', ['workflow_id' => $workflow->id]);
@@ -83,7 +83,7 @@ class FetchN8NContentJob implements ShouldQueue
             $workflow->update([
                 // 'result_data' => $data['result'] ?? $data,
                 'result_data' => null,
-                'status' => 'content_generated',
+                'status' => 'completed',
                 'completed_at' => now(),
             ]);
         }
