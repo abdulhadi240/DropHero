@@ -28,6 +28,8 @@ Route::prefix('auth')->group(function () {
     Route::get('/google/callback', [AuthController::class, 'handleGoogleCallback']);
     Route::get('/facebook', [AuthController::class, 'redirectToFacebook']);
     Route::get('/facebook/callback', [AuthController::class, 'handleFacebookCallback']);
+    Route::get('/facebook/ads', [AuthController::class, 'redirectToFacebookAds'])->middleware('auth:sanctum');
+    Route::get('/facebook/ads/callback', [AuthController::class, 'handleFacebookAdsCallback'])->middleware('auth:sanctum');
     Route::get('/shopify', [AuthController::class, 'redirectToShopify'])->middleware('auth:sanctum');
     Route::get('/shopify/callback', [AuthController::class, 'handleShopifyCallback'])->name('api.shopify.callback');
 });
