@@ -65,6 +65,11 @@ class Workflow extends Model
         return $this->hasOne(FbAdData::class);
     }
 
+    public function webhookLogs()
+    {
+        return $this->morphMany(WebhookLog::class, 'morphable');
+    }
+
     /**
      * Check if the workflow is completed.
      */

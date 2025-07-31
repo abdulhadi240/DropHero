@@ -6,6 +6,7 @@ use App\Nova\FbAdData;
 use App\Nova\OauthConnection;
 use App\Nova\User;
 use App\Nova\Workflow;
+use App\Nova\WebhookLog;
 use App\Models\User as UserModel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -46,6 +47,7 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                 MenuSection::make('Workflow Mgmt', [
                     MenuItem::resource(Workflow::class),
                     MenuItem::resource(FbAdData::class),
+                    MenuItem::resource(WebhookLog::class),
                 ])->icon('cog')->collapsable(),
 
                 MenuSection::make('Analytics', [
