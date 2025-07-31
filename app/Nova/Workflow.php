@@ -11,7 +11,10 @@ use Laravel\Nova\Fields\Code;
 use Laravel\Nova\Fields\DateTime;
 use Laravel\Nova\Fields\Badge;
 use Laravel\Nova\Fields\HasOne;
+use Laravel\Nova\Fields\HasMany;
 use Laravel\Nova\Http\Requests\NovaRequest;
+use Laravel\Nova\Tabs\Tab;
+use Laravel\Nova\Fields\MorphMany;
 
 class Workflow extends Resource
 {
@@ -189,8 +192,11 @@ class Workflow extends Resource
                 ->hideWhenUpdating(),
 
             // Relationships
-            HasOne::make('FB Ad Data', 'fbAdData', FbAdData::class),
+            Tab::group(fields: [
+                HasOne::make('FB Ad Data', 'fbAdData', FbAdData::class),
 
+                MorphMany::make('Webhook Logs', 'webhookLogs', WebhookLog::class),
+            ]),
 
         ];
     }

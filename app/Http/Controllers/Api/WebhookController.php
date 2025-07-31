@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Api\BaseController;
 use Illuminate\Http\Request;
 use App\Models\Workflow;
+use App\Models\WebhookLog;
 
 class WebhookController extends BaseController
 {
@@ -24,6 +25,17 @@ class WebhookController extends BaseController
         $workflow->update([
             'status' => $json['status'] ?? 'completed',
             'generated_content' => $resultData,
+        ]);
+
+        // WebhookLog::create([
+        //     'provider' => 'N8N',
+        //     'url' => $request->fullUrl(),
+        //     'payload' => $json,
+        // ])->source()->associate($workflow)->save();
+        $workflow->webhookLogs()->create([
+            'provider' => 'n8n',
+            'url' => $request->fullUrl(),
+            'payload' => $json,
         ]);
 
         return response()->json([
