@@ -10,10 +10,11 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Laravel\Paddle\Billable;
+use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable, Billable;
+    use HasApiTokens, HasFactory, Notifiable, Billable, HasRoles;
 
     /**
      * The attributes that are mass assignable.
@@ -79,6 +80,14 @@ class User extends Authenticatable
     public function facebookConnection(): HasOne
     {
         return $this->hasOne(OauthConnection::class)->where('provider', 'facebook');
+    }
+
+    /**
+     * Get the Meta Ad OAuth connection.
+     */
+    public function metaAdConnection(): HasOne
+    {
+        return $this->hasOne(OauthConnection::class)->where('provider', 'meta_ad');
     }
 
     /**

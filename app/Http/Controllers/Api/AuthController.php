@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Sanctum\PersonalAccessToken;
+use Illuminate\Support\Facades\Password;
 
 class AuthController extends BaseController
 {
@@ -129,15 +130,26 @@ class AuthController extends BaseController
                 'email' => 'required|email|exists:users,email'
             ]);
 
-            // TODO: Implement password reset logic
-            // Send reset email, etc.
+            $status = Password::sendResetLink(
+                $request->only('email')
+            );
+            return $status === Password::RESET_LINK_SENT
+                ? $this->successResponse(null, 'Password Reset Link Sent To Your Email')
+                : $this->serverErrorResponse('Unable To Send Reset Link.');
 
-            return $this->successResponse(null, 'Password reset link sent to your email');
         } catch (ValidationException $e) {
             return $this->validationErrorResponse($e->errors());
         } catch (\Exception $e) {
             return $this->serverErrorResponse('Password reset failed: ' . $e->getMessage());
         }
+    }
+    
+    public function redirectToFrontend(Request $request)
+    {
+        $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
+        $token = urlencode($request->query('token'));
+        $email = urlencode($request->query('email'));
+        return redirect()->away("{$frontendUrl}/reset-password?token={$token}&email={$email}");
     }
 
     /**
@@ -148,14 +160,22 @@ class AuthController extends BaseController
         try {
             $request->validate([
                 'token' => 'required',
-                'email' => 'required|email',
+                'email' => 'required|email|exists:users,email',
                 'password' => 'required|min:8|confirmed'
             ]);
 
-            // TODO: Implement password reset logic
-            // Verify token, update password, etc.
+            $status = Password::reset(
+                $request->only('email', 'password', 'password_confirmation', 'token'),
+                function ($user, $password) {
+                    $user->forceFill([
+                        'password' => Hash::make($password),
+                    ])->save();
+                }
+            );
+            return $status === Password::PASSWORD_RESET
+                ? $this->successResponse(null, 'Password Has Been Reset Successfully.')
+                : $this->serverErrorResponse('Invalid Token or Email');
 
-            return $this->successResponse(null, 'Password reset successfully');
         } catch (ValidationException $e) {
             return $this->validationErrorResponse($e->errors());
         } catch (\Exception $e) {
@@ -189,7 +209,7 @@ class AuthController extends BaseController
                 if ($existingUser) {
                     $token = PersonalAccessToken::where('tokenable_type', User::class)->where('tokenable_id', $existingUser->id)->latest()->get();
                     if ($token->isNotEmpty()) {
-                        $existingUser->tokens()->delete();
+                        // $existingUser->tokens()->delete();
                         Auth::login($existingUser);
                         $newToken = $existingUser->createToken('auth_token')->plainTextToken;
                         $oauth = OauthConnection::updateOrCreate([
@@ -206,13 +226,6 @@ class AuthController extends BaseController
                                 'user_provider_id' => $googleId,
                             ],
                         ]);
-                        // return response()->json([
-                        //     'message' => 'Google account linked to your profile successfully!',
-                        //     'user' => $existingUser,
-                        //     'oauth_connection' => $oauth,
-                        //     'token' => $newToken,
-                        //     'token_type' => 'Bearer'
-                        // ]);
                         $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
                         return redirect()->away(
                             "{$frontendUrl}/auth/callback?token=" . urlencode($newToken) . 
@@ -236,7 +249,7 @@ class AuthController extends BaseController
                     'role' => 'user',
                     'credits' => 5, // Default credits
                 ]);
-
+                $user->assignRole('User');
                 Auth::login($user);
 
                 // Save OAuth connection
@@ -258,7 +271,7 @@ class AuthController extends BaseController
             
             $user->last_login_at = now();
             $user->save();
-            $user->tokens()->delete();
+            // $user->tokens()->delete();
             $token = $user->createToken('auth_token')->plainTextToken;
 
             // Redirect to frontend with success
@@ -304,7 +317,7 @@ class AuthController extends BaseController
                     if ($existingUser) {
                         $token = PersonalAccessToken::where('tokenable_type', User::class)->where('tokenable_id', $existingUser->id)->latest()->get();
                         if ($token->isNotEmpty()) {
-                            $existingUser->tokens()->delete();
+                            // $existingUser->tokens()->delete();
                             Auth::login($existingUser);
                             $newToken = $existingUser->createToken('auth_token')->plainTextToken;
                             $oauth = OauthConnection::updateOrCreate([
@@ -344,7 +357,7 @@ class AuthController extends BaseController
                             'role' => 'user',
                             'credits' => 5, // Default credits
                         ]);
-
+                        $user->assignRole('User');
                         Auth::login($user);
 
                         $oauth = OauthConnection::create([
@@ -372,7 +385,7 @@ class AuthController extends BaseController
                         'role' => 'user',
                         'credits' => 5, // Default credits
                     ]);
-
+                    $user->assignRole('User');
                     Auth::login($user);
 
                     $oauth = OauthConnection::create([
@@ -396,7 +409,7 @@ class AuthController extends BaseController
             $user->last_login_at = now();
             $user->save();
 
-            $user->tokens()->delete(); // Revoke old tokens
+            // $user->tokens()->delete(); 
             $token = $user->createToken('auth_token')->plainTextToken;
 
             // Redirect to frontend with success
@@ -448,7 +461,7 @@ class AuthController extends BaseController
             }
             OauthConnection::updateOrCreate(
                 [
-                    'provider' => 'facebook',
+                    'provider' => 'meta_ad',
                     'provider_id' => $facebookId,
                     'user_id' => $user->id
                 ],
@@ -468,12 +481,11 @@ class AuthController extends BaseController
                     ],
                 ]
             );
-            $user->tokens()->delete(); // Revoke old tokens
-            $token = $user->createToken('auth_token')->plainTextToken;
+            // $user->tokens()->delete(); // Revoke old tokens
+            // $token = $user->createToken('auth_token')->plainTextToken;
             $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
             return redirect()->away(
-                "{$frontendUrl}/auth/callback?token=" . urlencode($token) . 
-                "&user_id={$user->id}&success=true&provider=facebook"
+                "{$frontendUrl}/auth/callback?success=true&provider=facebook"
             );
                 
         } catch (\Exception $e) {

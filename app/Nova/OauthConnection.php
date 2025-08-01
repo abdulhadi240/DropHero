@@ -57,12 +57,10 @@ class OauthConnection extends Resource
                     'google' => 'Google',
                     'facebook' => 'Facebook',
                     'shopify' => 'Shopify',
+                    'meta_ad' => 'Meta Ad'
                 ])
-                ->sortable()
-                ->rules('required', 'in:google,facebook,shopify')
-                ->displayUsing(function ($value) {
-                    return ucfirst($value);
-                }),
+                ->sortable()->displayUsingLabels()
+                ->rules('required', 'in:google,facebook,shopify,meta_ad'),
 
             Text::make('Provider User ID','provider_id')
                 ->sortable()

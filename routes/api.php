@@ -19,6 +19,7 @@ Route::prefix('auth')->group(function () {
     Route::get('/me', [AuthController::class, 'me'])->middleware('auth:sanctum');
     Route::post('/refresh', [AuthController::class, 'refresh'])->middleware('auth:sanctum');
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+    Route::get('/redirect-to-frontend',[AuthController::class, 'redirectToFrontend'])->name('password.reset');
     Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 });
 
