@@ -590,6 +590,14 @@ class AuthController extends BaseController
                 ],
             ]
         );
-        return redirect()->away(trim($redirectTo) . "?user_id={$user->id}&success=true&provider=shopify&message=" . urlencode('Shop connected successfully!'));
+        // Clean the redirectTo URL to remove any problematic characters
+        $cleanRedirectTo = rtrim(trim($redirectTo), '}');
+        
+        return redirect()->away($cleanRedirectTo . "?data=" . urlencode(json_encode([
+            'user_id'  => $user->id,
+            'success'  => true,
+            'provider' => 'shopify',
+            'message'  => 'Shop connected successfully!',
+        ])));
     }
 } 
