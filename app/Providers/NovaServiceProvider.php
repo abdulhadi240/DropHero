@@ -17,6 +17,9 @@ use Laravel\Nova\Menu\MenuItem;
 use Laravel\Nova\Nova;
 use Laravel\Nova\NovaApplicationServiceProvider;
 use Laravel\Nova\Http\Requests\NovaRequest;
+use Vyuldashev\NovaPermission\NovaPermissionTool;
+use App\Nova\Role;
+use App\Nova\Permission;
 
 class NovaServiceProvider extends NovaApplicationServiceProvider
 {
@@ -37,11 +40,13 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
         // Customize sidebar menu
         Nova::mainMenu(function (Request $request) {
             return [
-                MenuSection::dashboard(Main::class)->icon('chart-bar'),
+                MenuSection::dashboard(Main::class)->icon('chart-bar')->canSee(fn() => $request->user()->can('viewMain')),
 
                 MenuSection::make('User Management', [
                     MenuItem::resource(User::class),
                     MenuItem::resource(OauthConnection::class),
+                    MenuItem::resource(Role::class),
+                    MenuItem::resource(Permission::class),
                 ])->icon('user')->collapsable(),
 
                 MenuSection::make('Workflow Mgmt', [
@@ -118,7 +123,9 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
      */
     public function tools(): array
     {
-        return [];
+        return [
+            NovaPermissionTool::make(),
+        ];
     }
 
     /**

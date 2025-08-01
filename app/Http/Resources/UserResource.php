@@ -13,14 +13,21 @@ class UserResource extends JsonResource
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
-    {
+    {   
+        $lastConnected = $this->oauthConnections()->latest('created_at')->first();
         return [
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
             'email_verified_at' => $this->email_verified_at,
-            'role' => $this->role,
-            'credits' => $this->credits,
+            // 'role' => $this->role,
+            'role' => $this->getRoleNames(),
+            'shopify_connected'  => $this->oauthConnections()->where('provider', 'shopify')->exists(),
+            'google_connected'   => $this->oauthConnections()->where('provider', 'google')->exists(),
+            'facebook_connected' => $this->oauthConnections()->where('provider', 'facebook')->exists(),
+            'meta_connected'     => $this->oauthConnections()->where('provider', 'meta_ad')->exists(),
+            // 'last_connected' => $lastConnected?->created_at,
+            'credits' => $this->credits, 
             'trial_used' => $this->trial_used,
             'last_login_at' => $this->last_login_at,
             'created_at' => $this->created_at,

@@ -13,6 +13,7 @@ use Laravel\Nova\Fields\Boolean;
 use Laravel\Nova\Fields\DateTime;
 use Laravel\Nova\Fields\HasMany;
 use Laravel\Nova\Http\Requests\NovaRequest;
+use Vyuldashev\NovaPermission\RoleBooleanGroup;
 
 class User extends Resource
 {
@@ -75,6 +76,7 @@ class User extends Resource
             DateTime::make('Last Login At')->nullable()->sortable()->hideFromIndex(),
 
             HasMany::make('OAuth Connections', 'oauthConnections', OauthConnection::class),
+            RoleBooleanGroup::make('Roles'),
         ];
     }
 

@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\BaseController;
 use Illuminate\Http\Request;
 use App\Models\Workflow;
 use App\Models\WebhookLog;
+use App\Jobs\CheckN8NPublishStatusJob;
 
 class WebhookController extends BaseController
 {
@@ -37,6 +38,8 @@ class WebhookController extends BaseController
             'url' => $request->fullUrl(),
             'payload' => $json,
         ]);
+
+        CheckN8NPublishStatusJob::dispatch($workflow->id);
 
         return response()->json([
             'success' => true,
