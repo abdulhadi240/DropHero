@@ -590,10 +590,7 @@ class AuthController extends BaseController
                 ],
             ]
         );
-        $user->tokens()->delete();
-        $newToken = $user->createToken('auth_token')->plainTextToken;
         return redirect()->away("{$redirectTo}?data=" .  urlencode(json_encode([
-            'token'    => $newToken,
             'user_id'  => $user->id,
             'success'  => true,
             'provider' => 'shopify',
