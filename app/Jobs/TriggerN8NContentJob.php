@@ -11,6 +11,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use App\Jobs\FetchN8NContentJob;
+use App\Jobs\CheckN8NPublishStatusJob;
 
 class TriggerN8NContentJob implements ShouldQueue
 {
@@ -60,7 +61,8 @@ class TriggerN8NContentJob implements ShouldQueue
                 return;
             }
             // Dispatch polling job
-            FetchN8NContentJob::dispatch($workflow->id);
+            // FetchN8NContentJob::dispatch($workflow->id);
+            CheckN8NPublishStatusJob::dispatch($workflow->id);
         } catch (\Exception $e) {
             Log::error('Failed to trigger N8N content generation (job)', [
                 'workflow_id' => $workflow->id,
