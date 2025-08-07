@@ -22,8 +22,9 @@ class WorkflowSuccessRate extends Value
             $query->whereYear('created_at', Carbon::now()->year)
                   ->whereMonth('created_at', Carbon::now()->month);
         } elseif ($request->range === 'QTD') {
-            $query->whereYear('created_at', Carbon::now()->year)
-                  ->whereQuarter('created_at', Carbon::now()->quarter);
+            $startOfQuarter = Carbon::now()->startOfQuarter();
+            $endOfQuarter = Carbon::now()->endOfQuarter();
+            $query->whereBetween('created_at', [$startOfQuarter, $endOfQuarter]);
         } elseif ($request->range === 'YTD') {
             $query->whereYear('created_at', Carbon::now()->year);
         }

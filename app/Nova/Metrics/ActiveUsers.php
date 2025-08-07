@@ -22,8 +22,9 @@ class ActiveUsers extends Value
             $query->whereYear('last_login_at', Carbon::now()->year)
                   ->whereMonth('last_login_at', Carbon::now()->month);
         } elseif ($request->range === 'QTD') {
-            $query->whereYear('last_login_at', Carbon::now()->year)
-                  ->whereQuarter('last_login_at', Carbon::now()->quarter);
+            $startOfQuarter = Carbon::now()->startOfQuarter();
+            $endOfQuarter = Carbon::now()->endOfQuarter();
+            $query->whereBetween('last_login_at', [$startOfQuarter, $endOfQuarter]);
         } elseif ($request->range === 'YTD') {
             $query->whereYear('last_login_at', Carbon::now()->year);
         } else {

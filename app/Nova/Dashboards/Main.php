@@ -9,6 +9,7 @@ use App\Nova\Metrics\AdDataCollectionRate;
 use App\Nova\Metrics\WorkflowStatusDistribution;
 use App\Nova\Metrics\OAuthConnectionStats;
 use App\Nova\Metrics\AverageWorkflowDuration;
+use App\Nova\Metrics\WorkflowDebugInfo;
 use Laravel\Nova\Dashboards\Main as Dashboard;
 
 class Main extends Dashboard
@@ -30,6 +31,8 @@ class Main extends Dashboard
             
             (new WorkflowStatusDistribution)->width('1/2'),
             (new OAuthConnectionStats)->width('1/2'),
+            
+            (new WorkflowDebugInfo)->width('full'),
         ];
     }
 }
