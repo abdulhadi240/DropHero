@@ -615,11 +615,12 @@ class AuthController extends BaseController
                 'metadata' => [
                     'scopes' => $scopes,
                     'shop_domain' => $shop,
+                    'access_token' => $accessToken,
                 ],
             ]
         );
         // Clean the redirectTo URL to remove any problematic characters
-        $cleanRedirectTo = rtrim(trim($redirectTo), '\'"}/`');
+        $cleanRedirectTo = rtrim(trim($redirectTo), '}');
 
         // Prepare the query data
         $data = [
@@ -627,6 +628,7 @@ class AuthController extends BaseController
             'success'  => true,
             'provider' => 'shopify',
             'message'  => 'Shop Connected Successfully!',
+            'access_token' => $accessToken,
         ];
 
         // Build the full redirect URL

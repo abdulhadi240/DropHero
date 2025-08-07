@@ -218,15 +218,15 @@ class Workflow extends Model
     {   
         $this->update([
             'detailed_status' => $n8nStatus,
-            'content_creation_status' => $n8nStatus['content_creation'] ?? null,
-            'shopify_creation_status' => $n8nStatus['shopify creation'] ?? null,
-            'facebook_ad_single_status' => $n8nStatus['facebook ad (single)'] ?? null,
-            'facebook_ad_carousel_status' => $n8nStatus['facebook ad (carasoul)'] ?? null,
-            'facebook_ad_slideshow_status' => $n8nStatus['facebook ad (slideshow)'] ?? null,
-            'facebook_ad_video_status' => $n8nStatus['facebook ad (video)'] ?? null,
-            'images_status' => $n8nStatus['images'] ?? null,
-            'scraping_status' => $n8nStatus['scraping websites'] ?? null,
-            'content_saved_status' => $n8nStatus['content saved'] ?? null,
+            'content_creation_status' => $n8nStatus['content_creation'] ?? 'In Progress' ,
+            'shopify_creation_status' => $n8nStatus['shopify creation'] ?? 'false',
+            'facebook_ad_single_status' => $n8nStatus['facebook ad (single)'] ?? 'false',
+            'facebook_ad_carousel_status' => $n8nStatus['facebook ad (carasoul)'] ?? 'false',
+            'facebook_ad_slideshow_status' => $n8nStatus['facebook ad (slideshow)'] ?? 'false',
+            'facebook_ad_video_status' => $n8nStatus['facebook ad (video)'] ?? 'false',
+            'images_status' => $n8nStatus['images'] ?? 'false',
+            'scraping_status' => $n8nStatus['scraping websites'] ?? 'false',
+            'content_saved_status' => $n8nStatus['content saved'] ?? 'false',
             'docs_url' => $n8nStatus['docs'] ?? null,
         ]);
     }

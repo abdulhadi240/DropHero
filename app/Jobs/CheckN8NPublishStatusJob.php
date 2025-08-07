@@ -37,6 +37,30 @@ class CheckN8NPublishStatusJob implements ShouldQueue
         // 1. Convert all nulls to empty strings recursively
         $data = $this->nullsToEmptyStrings($data);
 
+        if (empty($data)) {
+            Log::warning('Empty response from N8N webhook', [
+                'workflow_id' => $workflow->id,
+                'raw_body' => $response->body(), // helpful for debugging
+                'status_code' => $response->status(),
+            ]);
+
+            $workflow->update([
+                'detailed_status' => null,
+                'content_creation_status' =>'In Progress',
+                'shopify_creation_status' => 'false',
+                'facebook_ad_single_status' => 'false',
+                'facebook_ad_carousel_status' => 'false',
+                'facebook_ad_slideshow_status' => 'false',
+                'facebook_ad_video_status' => 'false',
+                'images_status' => 'false',
+                'scraping_status' => 'false',
+                'content_saved_status' => 'false',
+                'docs_url' => null,
+            ]);
+
+            return;
+        }
+
         Log::info('Polled N8N publish status', ['workflow_id' => $workflow->id, 'n8n_response' => $data]);
 
         // 2. If error present, save to workflow and set status to failed

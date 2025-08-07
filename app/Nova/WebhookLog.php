@@ -8,6 +8,7 @@ use Laravel\Nova\Fields\Text;
 use Laravel\Nova\Fields\URL;
 use Laravel\Nova\Fields\Code;
 use Laravel\Nova\Fields\MorphTo;
+use Laravel\Nova\Fields\DateTime;
 use Laravel\Nova\Http\Requests\NovaRequest;
 
 class WebhookLog extends Resource
@@ -50,6 +51,8 @@ class WebhookLog extends Resource
             Text::make('Url')->sortable()->filterable()->readonly(),
 
             MorphTo::make('Associated With','morphable')->types([Workflow::class])->readonly()->filterable(),
+
+            DateTime::make('Created At')->readonly()->sortable(),
 
             Code::make('Payload')->json()->readonly(),
         ];
