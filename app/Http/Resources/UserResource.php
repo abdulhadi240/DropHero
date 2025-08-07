@@ -22,6 +22,7 @@ class UserResource extends JsonResource
             'email_verified_at' => $this->email_verified_at,
             // 'role' => $this->role,
             'role' => $this->getRoleNames(),
+            'language' => $this->default_language,
             'shopify_connected'  => $this->oauthConnections()->where('provider', 'shopify')->exists(),
             'google_connected'   => $this->oauthConnections()->where('provider', 'google')->exists(),
             'facebook_connected' => $this->oauthConnections()->where('provider', 'facebook')->exists(),

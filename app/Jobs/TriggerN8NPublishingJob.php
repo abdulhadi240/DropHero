@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Contracts\Encryption\DecryptException;
+use App\Jobs\CheckN8NPublishStatusJob;
 
 class TriggerN8NPublishingJob implements ShouldQueue
 {
@@ -31,8 +32,14 @@ class TriggerN8NPublishingJob implements ShouldQueue
             Log::error('No FB ad data found for workflow', ['workflow_id' => $this->workflowId]);
             return;
         }
+
+        $token = config('meta.ad_token');
+        $accountId = config('meta.account_id');
+        $pageId = config('meta.page_id');
+
         $shopifyToken = $workflow->user->shopifyConnection;
-        $facebookToken = $workflow->user->facebookConnection;
+        // $facebookToken = $workflow->user->facebookConnection;
+        $facebookToken = $token;
         $shopifyAccessToken = null;
         $facebookAccessToken = null;
         try {
@@ -41,11 +48,11 @@ class TriggerN8NPublishingJob implements ShouldQueue
             Log::warning("Failed to decrypt Shopify token for user {$workflow->user_id}: " . $e->getMessage());
         }
 
-        try {
-            $facebookAccessToken = $facebookToken ? Crypt::decryptString($facebookToken->access_token) : null;
-        } catch (DecryptException $e) {
-            Log::warning("Failed to decrypt Facebook token for user {$workflow->user_id}: " . $e->getMessage());
-        }
+        // try {
+        //     $facebookAccessToken = $facebookToken ? Crypt::decryptString($facebookToken->access_token) : null;
+        // } catch (DecryptException $e) {
+        //     Log::warning("Failed to decrypt Facebook token for user {$workflow->user_id}: " . $e->getMessage());
+        // }
 
         $fbAdData = $workflow->fbAdData;
         $payload = [
@@ -61,9 +68,12 @@ class TriggerN8NPublishingJob implements ShouldQueue
                 'IMAGE 1' => $fbAdData->media_urls[0] ?? null,
                 'SHOPIFY URL' => $workflow->configuration['shopify_store'] ?? null,
                 'X-Shopify-Access-Token' => $shopifyAccessToken,
-                'FACEBOOK ACCESS TOKEN' => $facebookAccessToken,
-                'ACT ID' => $workflow->configuration['meta_ad_account'] ?? null,
-                'PAGE ID' => $workflow->configuration['page_id'] ?? null,
+                'FACEBOOK ACCESS TOKEN' => $facebookToken,
+                'ACT ID' => $accountId,
+                'PAGE ID' => $pageId,
+                // 'FACEBOOK ACCESS TOKEN' => $facebookAccessToken,
+                // 'ACT ID' => $workflow->configuration['meta_ad_account'] ?? null,
+                // 'PAGE ID' => $workflow->configuration['page_id'] ?? null,
             ]
         ];
         $payload = $this->nullsToEmptyStrings($payload);
@@ -76,6 +86,7 @@ class TriggerN8NPublishingJob implements ShouldQueue
                 'payload' => $payload,
                 'n8n_response' => $n8nResponse,
             ]);
+            CheckN8NPublishStatusJob::dispatch($workflow->id);
             if (isset($n8nResponse['error']) && $n8nResponse['error']) {
                 $workflow->update([
                     'error_message' => $n8nResponse['error'],
@@ -84,7 +95,7 @@ class TriggerN8NPublishingJob implements ShouldQueue
                 return;
             }
             // Dispatch polling job
-            CheckN8NPublishStatusJob::dispatch($workflow->id);
+            
         } catch (\Exception $e) {
             Log::error('Failed to trigger N8N publishing (job)', [
                 'workflow_id' => $workflow->id,

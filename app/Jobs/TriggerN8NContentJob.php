@@ -53,6 +53,7 @@ class TriggerN8NContentJob implements ShouldQueue
                 'payload' => $payload,
                 'n8n_response' => $n8nResponse,
             ]);
+            CheckN8NPublishStatusJob::dispatch($workflow->id);
             if (isset($n8nResponse['error']) && $n8nResponse['error']) {
                 $workflow->update([
                     'error_message' => $n8nResponse['error'],
@@ -62,7 +63,7 @@ class TriggerN8NContentJob implements ShouldQueue
             }
             // Dispatch polling job
             // FetchN8NContentJob::dispatch($workflow->id);
-            CheckN8NPublishStatusJob::dispatch($workflow->id);
+            
         } catch (\Exception $e) {
             Log::error('Failed to trigger N8N content generation (job)', [
                 'workflow_id' => $workflow->id,
