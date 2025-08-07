@@ -30,6 +30,14 @@ class WorkflowController extends BaseController
             $query->where('type', $request->type);
         }
 
+        if ($request->has('is_generated')) {
+            if ($request->is_generated == 'true' || $request->is_generated == 1) {
+                $query->whereNotNull('generated_content');
+            } elseif ($request->is_generated == 'false' || $request->is_generated == 0) {
+                $query->whereNull('generated_content');
+            }
+        }
+
         $perPage = $request->get('per_page', 10);
         $workflows = $query->paginate($perPage);
 

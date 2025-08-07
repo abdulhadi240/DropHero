@@ -36,6 +36,8 @@ class TriggerN8NPublishingJob implements ShouldQueue
         $token = config('meta.ad_token');
         $accountId = config('meta.account_id');
         $pageId = config('meta.page_id');
+        $shopify_token = config('meta.shopify_token');
+        $shopify_url= config('meta.shopify_url');
 
         $shopifyToken = $workflow->user->shopifyConnection;
         // $facebookToken = $workflow->user->facebookConnection;
@@ -55,25 +57,46 @@ class TriggerN8NPublishingJob implements ShouldQueue
         // }
 
         $fbAdData = $workflow->fbAdData;
+        $generated = $workflow->generated_content;
+        $shopify = $generated['shopify'] ?? [];
+        $facebook = $generated['facebook_ad'] ?? [];
         $payload = [
             'run_id' => $workflow->id,
             'language' => $workflow->language,
             'output' => [
-                'TITLE' => $fbAdData->headline,
-                'BODY HTML' => $fbAdData->description,
-                'VENDOR' => $fbAdData->advertiser_name,
-                'PRODUCT TYPE' => $workflow->configuration['product_type'] ?? null,
-                'TAGS' => $workflow->configuration['tags'] ?? null,
-                'PRICE' => $workflow->configuration['price'] ?? null,
-                'IMAGE 1' => $fbAdData->media_urls[0] ?? null,
-                'SHOPIFY URL' => $workflow->configuration['shopify_store'] ?? null,
-                'X-Shopify-Access-Token' => $shopifyAccessToken,
+                'TITLE' => $shopify['title'],
+                'BODY HTML' => $shopify['body_html'],
+                'VENDOR' => $shopify['vendor'] ?? '',
+                'PRODUCT TYPE' => $shopify['product_type'] ?? '',
+                'TAGS' => $shopify['tags'] ?? '',
+                'PRICE' => $shopify['variants'][0]['price'] ?? '',
+                'OPTION1' => $shopify['variants'][0]['option1'] ?? '',
+                'SKU ' => $shopify['variants'][0]['sku'] ?? '',
+                'WEIGHT ' => $shopify['variants'][0]['weight'] ?? '',
+                'WEIGHT UNIT' => $shopify['variants'][0]['weight_unit'] ?? '',
+                'IMAGE 1' => $shopify['images'][0] ?? '',
+                'IMAGE 2 ' => $shopify['images'][1] ?? '',
+                'IMAGE 3 ' => $shopify['images'][2] ?? '',
+                
+                'HEADLINE' => $facebook['headline'] ?? '',
+                'DESCRIPTION ' => $facebook['description'] ?? '',
+                'CALL TO ACTION' => $facebook['call_to_action'] ?? '',
+                'MESSAGE ' => $facebook['message'] ?? '',
+                'PRIMARY IMAGE' => $facebook['primary_image'] ?? '',
+                'INTEREST ID' => $facebook['interest']['id'] ?? '',
+                'INTEREST NAME' => $facebook['interest']['name'] ?? '',
+
+                'SHOPIFY URL' => $shopify_url,
+                'X-Shopify-Access-Token' => $shopify_token,
+                // 'SHOPIFY URL' => $workflow->configuration['shopify_store'] ?? null,
+                // 'X-Shopify-Access-Token' => $shopifyAccessToken,
                 'FACEBOOK ACCESS TOKEN' => $facebookToken,
+                'IMAGE AD'=> true,
                 'ACT ID' => $accountId,
                 'PAGE ID' => $pageId,
                 // 'FACEBOOK ACCESS TOKEN' => $facebookAccessToken,
                 // 'ACT ID' => $workflow->configuration['meta_ad_account'] ?? null,
-                // 'PAGE ID' => $workflow->configuration['page_id'] ?? null,
+                // 'PAGE ID' =>$fbAdData->advertiser_name $workflow->configuration['page_id'] ?? null,
             ]
         ];
         $payload = $this->nullsToEmptyStrings($payload);
@@ -92,7 +115,11 @@ class TriggerN8NPublishingJob implements ShouldQueue
                     'error_message' => $n8nResponse['error'],
                     'status' => 'failed',
                 ]);
-                return;
+            } elseif (isset($n8nResponse['message'])) {
+                $workflow->update([
+                    'error_message' => $n8nResponse['message'],
+                    'status' => 'failed',
+                ]);
             }
             // Dispatch polling job
             
@@ -101,8 +128,9 @@ class TriggerN8NPublishingJob implements ShouldQueue
                 'workflow_id' => $workflow->id,
                 'error' => $e->getMessage(),
             ]);
+            $errorBody = $e->response?->json();
             $workflow->update([
-                'error_message' => $e->getMessage(),
+                'error_message' =>$errorBody['message'] ?? $e->getMessage(),
                 'status' => 'failed',
             ]);
         }
