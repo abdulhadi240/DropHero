@@ -59,8 +59,8 @@ class Workflow extends Resource
                 ->options([
                     'data_scraping' => '1 - Data Scraping',
                     'content_generation' => '2 - Content Generation',
-                    'ad_creation' => '3 - Ad Creation',
-                    'shopify_product' => '4 - Shopify Product',
+                    'shopify_product' => '3 - Shopify Product',
+                    'ad_creation' => '4 - Ad Creation', 
                 ])
                 ->sortable()->displayUsingLabels()
                 ->rules('required', 'in:content_generation,data_scraping,ad_creation,shopify_product'),

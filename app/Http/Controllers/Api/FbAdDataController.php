@@ -208,17 +208,25 @@ class FbAdDataController extends BaseController
             $workflow = Workflow::where('user_id', $user->id)->with('fbAdData')->findOrFail($workflowId);
 
             // Check if workflow is ready for publishing
-            if ($workflow->status !== 'completed') {
+            if ($workflow->status !== 'completed' && $workflow->type === 'content_generation') {
                 return $this->validationErrorResponse([], 'Workflow must have generated content before publishing');
             }
 
-            // Validate platform connections
-            if (!$this->canUserPublishToPlatforms($user)) {
-                return $this->validationErrorResponse([
-                    'missing_shopify' => !$user->hasActiveShopifyConnection(),
-                    'missing_meta' => !$user->hasActiveFacebookConnection(),
-                ], 'Cannot publish to platforms - missing connections');
+            if ($workflow->status === 'processing' && $workflow->type === 'ad_creation') {
+                return $this->validationErrorResponse([], 'Ad generation is under process');
             }
+
+            if ($workflow->status === 'completed' && $workflow->type === 'ad_creation') {
+                return $this->validationErrorResponse([], 'Ad Is already generated');
+            }
+
+            // Validate platform connections
+            // if (!$this->canUserPublishToPlatforms($user)) {
+            //     return $this->validationErrorResponse([
+            //         'missing_shopify' => !$user->hasActiveShopifyConnection(),
+            //         'missing_meta' => !$user->hasActiveFacebookConnection(),
+            //     ], 'Cannot publish to platforms - missing connections');
+            // }
 
             // Update workflow status
             $workflow->update([
@@ -226,7 +234,9 @@ class FbAdDataController extends BaseController
                 'status' => 'processing',
                 'configuration' => array_merge($workflow->configuration ?? [], [
                     'shopify_store' => $user->shopifyConnection?->metadata['shop_domain'] ?? null,
-                    'meta_ad_account' => $user->facebookConnection?->metadata['meta_ad_account'] ?? null,
+                    // 'meta_ad_account' => $user->facebookConnection?->metadata['meta_ad_account'] ?? null,
+                    'meta_ad_account' =>  config('meta.account_id'),
+                    'meta_page_id' => config('meta.page_id'),
                 ])
             ]);
 

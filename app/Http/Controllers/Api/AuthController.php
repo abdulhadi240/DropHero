@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Auth;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Sanctum\PersonalAccessToken;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 class AuthController extends BaseController
 {
@@ -126,13 +128,26 @@ class AuthController extends BaseController
     public function forgotPassword(Request $request)
     {
         try {
-            $request->validate([
+            $validated = $request->validate([
                 'email' => 'required|email|exists:users,email'
             ]);
 
-            $status = Password::sendResetLink(
-                $request->only('email')
-            );
+            $email = $validated['email'];
+            $key = 'password-reset:' . Str::lower($email);
+            $maxAttempts = 3;
+            $decayMinutes = 60;
+
+            if (RateLimiter::tooManyAttempts($key, $maxAttempts)) {
+                $seconds = RateLimiter::availableIn($key);
+                return $this->validationErrorResponse([
+                    'email' => ["Too many reset attempts. Try again in {$seconds} seconds."],
+                    'seconds' => "{$seconds}"
+                ]);
+            }
+
+            RateLimiter::hit($key, $decayMinutes * 60);
+
+            $status = Password::sendResetLink($request->only('email'));
             return $status === Password::RESET_LINK_SENT
                 ? $this->successResponse(null, 'Password Reset Link Sent To Your Email')
                 : $this->serverErrorResponse('Unable To Send Reset Link.');
@@ -172,6 +187,7 @@ class AuthController extends BaseController
                     ])->save();
                 }
             );
+            RateLimiter::clear('password-reset:' . Str::lower($request->email));
             return $status === Password::PASSWORD_RESET
                 ? $this->successResponse(null, 'Password Has Been Reset Successfully.')
                 : $this->serverErrorResponse('Invalid Token or Email');
@@ -603,13 +619,24 @@ class AuthController extends BaseController
             ]
         );
         // Clean the redirectTo URL to remove any problematic characters
-        $cleanRedirectTo = rtrim(trim($redirectTo), '}');
-        
-        return redirect()->away($cleanRedirectTo . "?data=" . urlencode(json_encode([
+        $cleanRedirectTo = rtrim(trim($redirectTo), '\'"}/`');
+
+        // Prepare the query data
+        $data = [
             'user_id'  => $user->id,
             'success'  => true,
             'provider' => 'shopify',
-            'message'  => 'Shop connected successfully!',
-        ])));
+            'message'  => 'Shop Connected Successfully!',
+        ];
+
+        // Build the full redirect URL
+        $finalRedirectUrl = $cleanRedirectTo . '?data=' . urlencode(json_encode($data));
+
+        // \Log::info('Redirecting to Shopify connection callback URL:', [
+        //     'url' => $finalRedirectUrl
+        // ]);
+
+        return redirect()->away($finalRedirectUrl);
     }
+
 } 
