@@ -9,15 +9,30 @@ use Carbon\Carbon;
 
 class ActiveUsers extends Value
 {
-    public $name = 'Active Users (30 Days)';
+    public $name = 'Active Users';
 
     public function calculate(NovaRequest $request)
     {
-        $thirtyDaysAgo = Carbon::now()->subDays(30);
+        $query = User::query();
         
-        return $this->result(
-            User::where('last_login_at', '>=', $thirtyDaysAgo)->count()
-        );
+        // Apply time range filtering based on last_login_at
+        if ($request->range === 'TODAY') {
+            $query->whereDate('last_login_at', Carbon::today());
+        } elseif ($request->range === 'MTD') {
+            $query->whereYear('last_login_at', Carbon::now()->year)
+                  ->whereMonth('last_login_at', Carbon::now()->month);
+        } elseif ($request->range === 'QTD') {
+            $query->whereYear('last_login_at', Carbon::now()->year)
+                  ->whereQuarter('last_login_at', Carbon::now()->quarter);
+        } elseif ($request->range === 'YTD') {
+            $query->whereYear('last_login_at', Carbon::now()->year);
+        } else {
+            // Default: Last 30 days if no range specified
+            $thirtyDaysAgo = Carbon::now()->subDays(30);
+            $query->where('last_login_at', '>=', $thirtyDaysAgo);
+        }
+        
+        return $this->result($query->count());
     }
 
     public function ranges()

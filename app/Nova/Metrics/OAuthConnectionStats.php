@@ -5,6 +5,7 @@ namespace App\Nova\Metrics;
 use App\Models\OauthConnection;
 use Laravel\Nova\Metrics\Partition;
 use Laravel\Nova\Http\Requests\NovaRequest;
+use Carbon\Carbon;
 
 class OAuthConnectionStats extends Partition
 {
@@ -12,7 +13,22 @@ class OAuthConnectionStats extends Partition
 
     public function calculate(NovaRequest $request)
     {
-        return $this->count($request, OauthConnection::class, 'provider');
+        $query = OauthConnection::query();
+        
+        // Apply time range filtering
+        if ($request->range === 'TODAY') {
+            $query->whereDate('created_at', Carbon::today());
+        } elseif ($request->range === 'MTD') {
+            $query->whereYear('created_at', Carbon::now()->year)
+                  ->whereMonth('created_at', Carbon::now()->month);
+        } elseif ($request->range === 'QTD') {
+            $query->whereYear('created_at', Carbon::now()->year)
+                  ->whereQuarter('created_at', Carbon::now()->quarter);
+        } elseif ($request->range === 'YTD') {
+            $query->whereYear('created_at', Carbon::now()->year);
+        }
+        
+        return $this->count($request, $query, 'provider');
     }
 
     public function ranges()

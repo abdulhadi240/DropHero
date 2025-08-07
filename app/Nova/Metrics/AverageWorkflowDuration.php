@@ -13,10 +13,24 @@ class AverageWorkflowDuration extends Value
 
     public function calculate(NovaRequest $request)
     {
-        $completedWorkflows = Workflow::where('status', 'completed')
+        $query = Workflow::where('status', 'completed')
             ->whereNotNull('started_at')
-            ->whereNotNull('completed_at')
-            ->get();
+            ->whereNotNull('completed_at');
+        
+        // Apply time range filtering
+        if ($request->range === 'TODAY') {
+            $query->whereDate('created_at', Carbon::today());
+        } elseif ($request->range === 'MTD') {
+            $query->whereYear('created_at', Carbon::now()->year)
+                  ->whereMonth('created_at', Carbon::now()->month);
+        } elseif ($request->range === 'QTD') {
+            $query->whereYear('created_at', Carbon::now()->year)
+                  ->whereQuarter('created_at', Carbon::now()->quarter);
+        } elseif ($request->range === 'YTD') {
+            $query->whereYear('created_at', Carbon::now()->year);
+        }
+
+        $completedWorkflows = $query->get();
 
         if ($completedWorkflows->isEmpty()) {
             return $this->result(0)->format('0.0h');
