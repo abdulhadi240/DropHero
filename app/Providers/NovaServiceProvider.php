@@ -50,8 +50,8 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                 ])->icon('user')->collapsable(),
 
                 MenuSection::make('Workflow Mgmt', [
-                    MenuItem::resource(Workflow::class),
                     MenuItem::resource(FbAdData::class),
+                    MenuItem::resource(Workflow::class),
                     MenuItem::resource(WebhookLog::class),
                 ])->icon('cog')->collapsable(),
 
