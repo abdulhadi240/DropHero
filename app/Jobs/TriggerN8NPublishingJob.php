@@ -39,18 +39,18 @@ class TriggerN8NPublishingJob implements ShouldQueue
         $shopify_token = config('meta.shopify_token');
         $shopify_url= config('meta.shopify_url');
 
-        // $shopifyToken = $workflow->user->shopifyConnection;
-        // $facebookToken = $workflow->user->facebookConnection;
-        // $shopifyAccessToken = null;
-        // $facebookAccessToken = null;
-        // try {
-        //     $shopifyAccessToken = $shopifyToken ? Crypt::decryptString($shopifyToken->access_token) : null;
-        // } catch (DecryptException $e) {
-        //     Log::warning("Failed to decrypt Shopify token for user {$workflow->user_id}: " . $e->getMessage());
-        // }
+        $shopifyToken = $workflow->user->shopifyConnection;
+        $facebookToken = $workflow->user->facebookConnection;
+        $shopifyAccessToken = null;
+        $facebookAccessToken = null;
+        try {
+            $shopifyAccessToken = $shopifyToken ? $shopifyToken->access_token : null;
+        } catch (DecryptException $e) {
+            Log::warning("Failed to decrypt Shopify token for user {$workflow->user_id}: " . $e->getMessage());
+        }
 
         // try {
-        //     $facebookAccessToken = $facebookToken ? Crypt::decryptString($facebookToken->access_token) : null;
+        //     $facebookAccessToken = $facebookToken ? $facebookToken->access_token : null;
         // } catch (DecryptException $e) {
         //     Log::warning("Failed to decrypt Facebook token for user {$workflow->user_id}: " . $e->getMessage());
         // }
@@ -85,10 +85,12 @@ class TriggerN8NPublishingJob implements ShouldQueue
                 'INTEREST ID' => $facebook['interest']['id'] ?? '',
                 'INTEREST NAME' => $facebook['interest']['name'] ?? '',
 
-                'SHOPIFY URL' => $shopify_url,
-                'X-Shopify-Access-Token' => $shopify_token,
-                // 'SHOPIFY URL' => $workflow->configuration['shopify_store'] ?? null,
-                // 'X-Shopify-Access-Token' => $shopifyAccessToken,
+                // 'SHOPIFY URL' => $shopify_url,
+                // 'X-Shopify-Access-Token' => $shopify_token,
+
+                'SHOPIFY URL' => $workflow->configuration['shopify_store'] ?? null,
+                'X-Shopify-Access-Token' => $shopifyAccessToken,
+
                 'FACEBOOK ACCESS TOKEN' => $token,
                 'IMAGE AD'=> "TRUE",
                 'ACT ID' => $accountId,
