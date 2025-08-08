@@ -216,6 +216,37 @@ class Workflow extends Model
      */
     public function updateDetailedStatus(array $n8nStatus): void
     {   
+
+        $type = "imported_ad";
+        $status = "completed";
+
+        if($n8nStatus['content_creation'] == "FINISHED") {
+            $type = "content_generation";
+            $status = "completed";
+        } else if ($n8nStatus['content_creation'] == "IN_PROGRESS") {
+            $type = "content_generation";
+            $status = "processing";
+        }
+
+        if($n8nStatus['shopify creation'] == "FINISHED") {
+            $type = "shopify_product";
+            $status = "completed";
+        }else if ($n8nStatus['shopify creation'] == "IN_PROGRESS") {
+            $type = "shopify_product";
+            $status = "processing";
+        }
+
+        if($n8nStatus['facebook ad (single)'] == "FINISHED"
+            || $n8nStatus['facebook ad (carasoul)'] == "FINISHED"
+            || $n8nStatus['facebook ad (slideshow)'] == "FINISHED"
+            || $n8nStatus['facebook ad (video)'] == "FINISHED"
+        ) {
+            $type = "ad_creation";
+            $status = "completed";
+        }
+        
+
+
         $this->update([
             'detailed_status' => $n8nStatus,
             'content_creation_status' => $n8nStatus['content_creation'] ?? 'In_Progress' ,
@@ -228,6 +259,8 @@ class Workflow extends Model
             'scraping_status' => $n8nStatus['scraping websites'] ?? 'false',
             'content_saved_status' => $n8nStatus['content saved'] ?? 'false',
             'docs_url' => $n8nStatus['docs'] ?? null,
+            'type' => $type,
+            'status' => $status,
         ]);
     }
 } 
