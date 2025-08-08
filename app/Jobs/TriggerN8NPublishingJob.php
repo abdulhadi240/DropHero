@@ -44,11 +44,16 @@ class TriggerN8NPublishingJob implements ShouldQueue
         $facebookToken = $token;
         $shopifyAccessToken = null;
         $facebookAccessToken = null;
-        try {
-            $shopifyAccessToken = $shopifyToken ? Crypt::decryptString($shopifyToken->access_token) : null;
-        } catch (DecryptException $e) {
-            Log::warning("Failed to decrypt Shopify token for user {$workflow->user_id}: " . $e->getMessage());
-        }
+        Log::info('token',  $shopify_token);
+        $shopifyAccessTokenEncrypt = Crypt::encryptString($shopify_token) ?? null;
+        Log::info('encrypt token', $shopifyAccessTokenEncrypt);
+        $shopifyAccessTokenDecrypt = Crypt::decryptString($shopifyAccessTokenEncrypt) ?? null;
+        Log::info('decrypt token', $shopifyAccessTokenDecrypt);
+        // try {
+        //     $shopifyAccessToken = $shopifyToken ? Crypt::decryptString($shopifyToken->access_token) : null;
+        // } catch (DecryptException $e) {
+        //     Log::warning("Failed to decrypt Shopify token for user {$workflow->user_id}: " . $e->getMessage());
+        // }
 
         // try {
         //     $facebookAccessToken = $facebookToken ? Crypt::decryptString($facebookToken->access_token) : null;
@@ -115,12 +120,15 @@ class TriggerN8NPublishingJob implements ShouldQueue
                     'error_message' => $n8nResponse['error'],
                     'status' => 'failed',
                 ]);
-            } elseif (isset($n8nResponse['message'])) {
-                $workflow->update([
-                    'error_message' => $n8nResponse['message'],
-                    'status' => 'failed',
-                ]);
+                return;
             }
+            // if (isset($n8nResponse['message'])) {
+            //     $workflow->update([
+            //         'error_message' => $n8nResponse['message'],
+            //         'status' => 'failed',
+            //     ]);
+            //     return;
+            // }
             // Dispatch polling job
             
         } catch (\Exception $e) {

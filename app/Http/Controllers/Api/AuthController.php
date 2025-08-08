@@ -619,8 +619,13 @@ class AuthController extends BaseController
                 ],
             ]
         );
+        Log::info('token',  $accessToken);
+        $shopifyAccessTokenEncrypt = Crypt::encryptString($accessToken) ?? null;
+        Log::info('encrypt token', $shopifyAccessTokenEncrypt);
+        $shopifyAccessTokenDecrypt = Crypt::decryptString($shopifyAccessTokenEncrypt) ?? null;
+        Log::info('decrypt token', $shopifyAccessTokenDecrypt);
         // Clean the redirectTo URL to remove any problematic characters
-        $cleanRedirectTo = rtrim(trim($redirectTo), '}');
+        $cleanRedirectTo = rtrim(trim($redirectTo), '\'"}/`');
 
         // Prepare the query data
         $data = [
