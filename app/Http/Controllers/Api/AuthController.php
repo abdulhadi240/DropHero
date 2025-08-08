@@ -610,23 +610,22 @@ class AuthController extends BaseController
                 'provider_id' => $shop,
             ],
             [
-                'access_token' => Crypt::encryptString($accessToken),
+                'access_token' => $accessToken,
                 'refresh_token' => null,
                 'expires_at' => null,
                 'metadata' => [
                     'scopes' => $scopes,
-                    'shop_domain' => $shop,
-                    'access_token' => $accessToken,
+                    'shop_domain' => $shop
                 ],
             ]
         );
-       \Log::info('token: ' . $accessToken);
+    //    \Log::info('token: ' . $accessToken);
 
-        $shopifyAccessTokenEncrypt = Crypt::encryptString($accessToken);
-        \Log::info('encrypt token: ' . $shopifyAccessTokenEncrypt);
+    //     $shopifyAccessTokenEncrypt = Crypt::encryptString($accessToken);
+    //     \Log::info('encrypt token: ' . $shopifyAccessTokenEncrypt);
 
-        $shopifyAccessTokenDecrypt = Crypt::decryptString($shopifyAccessTokenEncrypt);
-        \Log::info('decrypt token: ' . $shopifyAccessTokenDecrypt);
+    //     $shopifyAccessTokenDecrypt = Crypt::decryptString($shopifyAccessTokenEncrypt);
+    //     \Log::info('decrypt token: ' . $shopifyAccessTokenDecrypt);
 
         // Clean the redirectTo URL to remove any problematic characters
         $cleanRedirectTo = rtrim(trim($redirectTo), '\'"}/`');
