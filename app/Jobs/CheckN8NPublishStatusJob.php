@@ -84,7 +84,7 @@ class CheckN8NPublishStatusJob implements ShouldQueue
                 $workflow->update([
                     // 'result_data' => $data,
                     'result_data' => null,
-                    'status' => 'content_generated', // Mark as content generated, not fully completed
+                    'status' => 'completed', 
                     'completed_at' => now(),
                 ]);
                 Log::info('Content creation finished for workflow', ['workflow_id' => $workflow->id]);
