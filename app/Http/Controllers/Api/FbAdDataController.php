@@ -230,7 +230,7 @@ class FbAdDataController extends BaseController
 
             // Update workflow status
             $workflow->update([
-                'type' => 'ad_creation',
+                'type' => 'shopify_product',
                 'status' => 'processing',
                 'configuration' => array_merge($workflow->configuration ?? [], [
                     'shopify_store' => $user->shopifyConnection?->metadata['shop_domain'] ?? null,
