@@ -444,9 +444,8 @@ class AuthController extends BaseController
         }
     }
 
-    public function redirectToFacebookAds(Request $request)
+    public function redirectToFacebookAds()
     {
-       
         return Socialite::driver('facebook')->scopes(['ads_read','business_management','pages_read_engagement'
             ,'pages_manage_ads','pages_show_list',])->stateless()->redirectUrl(route('meta.ads.callback'))->redirect();
     }
@@ -472,20 +471,9 @@ class AuthController extends BaseController
             $pageId = $pages[0]['id'] ?? null;
             $allPageIds = array_column($pages, 'id');
 
-            // Get user from stored token
-            $storedToken = session('auth_token');
-            if (!$storedToken) {
-                return response()->json(['error' => 'No stored token found.'], 401);
-            }
-            
-            $personalAccessToken = PersonalAccessToken::findToken($storedToken);
-            if (!$personalAccessToken) {
-                return response()->json(['error' => 'Invalid stored token.'], 401);
-            }
-            
-            $user = $personalAccessToken->tokenable;
+            $user = auth()->user();
             if (!$user) {
-                return response()->json(['error' => 'User not found.'], 401);
+                return response()->json(['error' => 'User not authenticated.'], 401);
             }
             OauthConnection::updateOrCreate(
                 [
