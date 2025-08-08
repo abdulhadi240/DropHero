@@ -446,7 +446,7 @@ class AuthController extends BaseController
 
     public function redirectToFacebookAds()
     {
-        return Socialite::driver('facebook')->scopes(['email','public_profile','ads_read','business_management','pages_read_engagement'
+        return Socialite::driver('facebook')->scopes(['ads_read','business_management','pages_read_engagement'
             ,'pages_manage_ads','pages_show_list',])->stateless()->redirect();
     }
 
