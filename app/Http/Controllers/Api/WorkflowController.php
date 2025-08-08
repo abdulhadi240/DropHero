@@ -141,6 +141,28 @@ class WorkflowController extends BaseController
         $response = Http::asForm()->post('https://ricom.app.n8n.cloud/webhook/status', [
             'run_id' => $workflow->id,
         ]);
+        $json = $response->json();
+        // Ensure data exists and is an array
+       if (!empty($json[0]) && is_array($json[0])) {
+            $n8nStatus = $json[0];
+
+            // \Log::info('N8N Status Data:', $n8nStatus);
+
+            $workflow->update([
+                'detailed_status'             => $n8nStatus,
+                'content_creation_status'    => $n8nStatus['content_creation'] ?? 'In_Progress',
+                'shopify_creation_status'    => $n8nStatus['shopify creation'] ?? 'false',
+                'facebook_ad_single_status'  => $n8nStatus['facebook ad (single)'] ?? 'false',
+                'facebook_ad_carousel_status'=> $n8nStatus['facebook ad (carasoul)'] ?? 'false',
+                'facebook_ad_slideshow_status'=> $n8nStatus['facebook ad (slideshow)'] ?? 'false',
+                'facebook_ad_video_status'   => $n8nStatus['facebook ad (video)'] ?? 'false',
+                'images_status'              => $n8nStatus['images'] ?? 'false',
+                'scraping_status'            => $n8nStatus['scraping websites'] ?? 'false',
+                'content_saved_status'       => $n8nStatus['content saved'] ?? 'false',
+                'docs_url'                   => $n8nStatus['docs'] ?? null,
+            ]);
+        }
+
         return $this->successResponse($response->json(), 'N8N publish status polled');
     }
 

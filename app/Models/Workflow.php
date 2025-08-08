@@ -218,7 +218,7 @@ class Workflow extends Model
     {   
         $this->update([
             'detailed_status' => $n8nStatus,
-            'content_creation_status' => $n8nStatus['content_creation'] ?? 'In Progress' ,
+            'content_creation_status' => $n8nStatus['content_creation'] ?? 'In_Progress' ,
             'shopify_creation_status' => $n8nStatus['shopify creation'] ?? 'false',
             'facebook_ad_single_status' => $n8nStatus['facebook ad (single)'] ?? 'false',
             'facebook_ad_carousel_status' => $n8nStatus['facebook ad (carasoul)'] ?? 'false',

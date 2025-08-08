@@ -15,6 +15,7 @@ use Laravel\Nova\Fields\HasMany;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Laravel\Nova\Tabs\Tab;
 use Laravel\Nova\Fields\MorphMany;
+use App\Nova\Actions\FetchWorkflowStatus;
 
 class Workflow extends Resource
 {
@@ -238,6 +239,8 @@ class Workflow extends Resource
      */
     public function actions(NovaRequest $request): array
     {
-        return [];
+        return [
+            new FetchWorkflowStatus,
+        ];
     }
 }

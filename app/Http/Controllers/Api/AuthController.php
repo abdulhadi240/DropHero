@@ -446,7 +446,7 @@ class AuthController extends BaseController
 
     public function redirectToFacebookAds()
     {
-        return Socialite::driver('facebook')->scopes(['email','public_profile','ads_read','business_management','pages_read_engagement'
+        return Socialite::driver('facebook')->scopes(['ads_read','business_management','pages_read_engagement'
             ,'pages_manage_ads','pages_show_list',])->stateless()->redirect();
     }
 
@@ -531,7 +531,8 @@ class AuthController extends BaseController
         }
         $clientId = config('services.shopify.key');
         $scopes = 'read_products,write_products,read_orders';
-        $redirectUri = route('api.shopify.callback');
+        // $redirectUri = route('api.shopify.callback');
+        $redirectUri = config('services.shopify.redirect_uri');
         $statePayload = base64_encode(json_encode([
             'user_id' => $user->id,
             'token' => hash_hmac('sha256', $user->id, config('app.key')),
@@ -619,11 +620,14 @@ class AuthController extends BaseController
                 ],
             ]
         );
-        Log::info('token',  $accessToken);
-        $shopifyAccessTokenEncrypt = Crypt::encryptString($accessToken) ?? null;
-        Log::info('encrypt token', $shopifyAccessTokenEncrypt);
-        $shopifyAccessTokenDecrypt = Crypt::decryptString($shopifyAccessTokenEncrypt) ?? null;
-        Log::info('decrypt token', $shopifyAccessTokenDecrypt);
+    //    \Log::info('token: ' . $accessToken);
+
+    //     $shopifyAccessTokenEncrypt = Crypt::encryptString($accessToken);
+    //     \Log::info('encrypt token: ' . $shopifyAccessTokenEncrypt);
+
+    //     $shopifyAccessTokenDecrypt = Crypt::decryptString($shopifyAccessTokenEncrypt);
+    //     \Log::info('decrypt token: ' . $shopifyAccessTokenDecrypt);
+
         // Clean the redirectTo URL to remove any problematic characters
         $cleanRedirectTo = rtrim(trim($redirectTo), '\'"}/`');
 
@@ -633,7 +637,6 @@ class AuthController extends BaseController
             'success'  => true,
             'provider' => 'shopify',
             'message'  => 'Shop Connected Successfully!',
-            'access_token' => $accessToken,
         ];
 
         // Build the full redirect URL
@@ -642,7 +645,6 @@ class AuthController extends BaseController
         // \Log::info('Redirecting to Shopify connection callback URL:', [
         //     'url' => $finalRedirectUrl
         // ]);
-
         return redirect()->away($finalRedirectUrl);
     }
 

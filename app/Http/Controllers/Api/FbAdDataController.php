@@ -213,11 +213,11 @@ class FbAdDataController extends BaseController
             }
 
             if ($workflow->status === 'processing' && $workflow->type === 'ad_creation') {
-                return $this->validationErrorResponse([], 'Ad generation is under process');
+                return $this->validationErrorResponse([], 'Ad Generation Is Under Process');
             }
 
             if ($workflow->status === 'completed' && $workflow->type === 'ad_creation') {
-                return $this->validationErrorResponse([], 'Ad Is already generated');
+                return $this->validationErrorResponse([], 'Ad Is Already Generated');
             }
 
             // Validate platform connections

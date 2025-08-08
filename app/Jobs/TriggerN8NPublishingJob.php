@@ -39,16 +39,10 @@ class TriggerN8NPublishingJob implements ShouldQueue
         $shopify_token = config('meta.shopify_token');
         $shopify_url= config('meta.shopify_url');
 
-        $shopifyToken = $workflow->user->shopifyConnection;
+        // $shopifyToken = $workflow->user->shopifyConnection;
         // $facebookToken = $workflow->user->facebookConnection;
-        $facebookToken = $token;
-        $shopifyAccessToken = null;
-        $facebookAccessToken = null;
-        Log::info('token',  $shopify_token);
-        $shopifyAccessTokenEncrypt = Crypt::encryptString($shopify_token) ?? null;
-        Log::info('encrypt token', $shopifyAccessTokenEncrypt);
-        $shopifyAccessTokenDecrypt = Crypt::decryptString($shopifyAccessTokenEncrypt) ?? null;
-        Log::info('decrypt token', $shopifyAccessTokenDecrypt);
+        // $shopifyAccessToken = null;
+        // $facebookAccessToken = null;
         // try {
         //     $shopifyAccessToken = $shopifyToken ? Crypt::decryptString($shopifyToken->access_token) : null;
         // } catch (DecryptException $e) {
@@ -79,7 +73,7 @@ class TriggerN8NPublishingJob implements ShouldQueue
                 'SKU ' => $shopify['variants'][0]['sku'] ?? '',
                 'WEIGHT ' => $shopify['variants'][0]['weight'] ?? '',
                 'WEIGHT UNIT' => $shopify['variants'][0]['weight_unit'] ?? '',
-                'IMAGE 1' => $shopify['images'][0] ?? '',
+                'IMAGE 1 ' => $shopify['images'][0] ?? '',
                 'IMAGE 2 ' => $shopify['images'][1] ?? '',
                 'IMAGE 3 ' => $shopify['images'][2] ?? '',
                 
@@ -95,10 +89,11 @@ class TriggerN8NPublishingJob implements ShouldQueue
                 'X-Shopify-Access-Token' => $shopify_token,
                 // 'SHOPIFY URL' => $workflow->configuration['shopify_store'] ?? null,
                 // 'X-Shopify-Access-Token' => $shopifyAccessToken,
-                'FACEBOOK ACCESS TOKEN' => $facebookToken,
-                'IMAGE AD'=> true,
+                'FACEBOOK ACCESS TOKEN' => $token,
+                'IMAGE AD'=> "TRUE",
                 'ACT ID' => $accountId,
                 'PAGE ID' => $pageId,
+                'RUN ID' => $workflow->id,
                 // 'FACEBOOK ACCESS TOKEN' => $facebookAccessToken,
                 // 'ACT ID' => $workflow->configuration['meta_ad_account'] ?? null,
                 // 'PAGE ID' =>$fbAdData->advertiser_name $workflow->configuration['page_id'] ?? null,
