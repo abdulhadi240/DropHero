@@ -38,6 +38,7 @@ return [
     'shopify' => [
         'key'    => env('SHOPIFY_CLIENT_ID'),
         'secret' => env('SHOPIFY_CLIENT_SECRET'),
+        'redirect_uri' => env('SHOPIFY_REDIRECT_URI'),
     ],
 
     'google' => [
