@@ -506,6 +506,7 @@ class AuthController extends BaseController
                 
         } catch (\Exception $e) {
             // Redirect to frontend with error
+            \Log::error('Validation failed: ' . $e->getMessage());
             $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
             return redirect()->away(
                 "{$frontendUrl}/auth/callback?error=" . urlencode($e->getMessage()) . "&success=false"
