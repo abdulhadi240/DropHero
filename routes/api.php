@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\FbAdDataController;
 use App\Http\Controllers\Api\WorkflowController;
+use App\Http\Controllers\Api\UserController;
 // use App\Http\Controllers\Api\PaymentController;
 // use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\WebhookController;
@@ -30,7 +31,7 @@ Route::prefix('auth')->group(function () {
     Route::get('/facebook', [AuthController::class, 'redirectToFacebook']);
     Route::get('/facebook/callback', [AuthController::class, 'handleFacebookCallback']);
     Route::get('/facebook/ads', [AuthController::class, 'redirectToFacebookAds'])->middleware('auth:sanctum');
-    Route::get('/facebook/ads/callback', [AuthController::class, 'handleFacebookAdsCallback'])->name('meta.ads.callback')->middleware('signed');
+    Route::get('/facebook/ads/callback', [AuthController::class, 'handleFacebookAdsCallback'])->name('meta.ads.callback');
     Route::get('/shopify', [AuthController::class, 'redirectToShopify'])->middleware('auth:sanctum');
     Route::get('/shopify/callback', [AuthController::class, 'handleShopifyCallback'])->name('api.shopify.callback');
     Route::delete('/connection/{connection_id}', [AuthController::class, 'destroyConnection'])->middleware('auth:sanctum');
@@ -51,7 +52,8 @@ Route::middleware('auth:sanctum')->group(function () {
         ]);
     });
 
-    Route::post('/user/update-details',[AuthController::class, 'updateDetails']);
+    Route::post('/user/update-details',[UserController::class, 'updateDetails']);
+    Route::get('/user/shopify-stores',[UserController::class, 'fetchShopifyAccounts']);
 
     // FB Ad Data Routes (Chrome Plugin API)
     Route::prefix('fb-ad-data')->group(function () {

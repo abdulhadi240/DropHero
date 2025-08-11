@@ -449,9 +449,10 @@ class AuthController extends BaseController
 
     public function redirectToFacebookAds(Request $request)
     {
-        $user = $request->user(); 
+        $user = $request->user();
+        session(['fb_ads_uid' => $user->id]);
 
-        $callbackUrl = URL::signedRoute('meta.ads.callback', ['uid' => $user->id]);
+        $callbackUrl = route('meta.ads.callback');
 
         $redirectResponse= Socialite::driver('facebook')->scopes(['email','public_profile','ads_read','business_management','pages_read_engagement','pages_manage_ads','pages_show_list',
         ])->stateless()->redirectUrl($callbackUrl)->redirect();
@@ -466,7 +467,10 @@ class AuthController extends BaseController
     {
         try 
         {
-            $userId = $request->query('uid');
+            $userId = session('fb_ads_uid');
+            if (!$userId) {
+                throw new \Exception('User session expired or invalid.');
+            }
             $user = User::findOrFail($userId);
             $socialUser = Socialite::driver('facebook')->stateless()->user();
 
@@ -507,6 +511,8 @@ class AuthController extends BaseController
                     ],
                 ]
             );
+
+            session()->forget('fb_ads_uid'); 
             // $user->tokens()->delete(); // Revoke old tokens
             // $token = $user->createToken('auth_token')->plainTextToken;
             $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
@@ -668,36 +674,6 @@ class AuthController extends BaseController
         return $this->successResponse([
             'user' => new UserResource($user),
         ], 'Connection Removed Successfully', 200);
-    }
-
-    public function updateDetails(Request $request)
-    {
-        $user = $request->user();
-
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'default_language' => 'required|string|max:10',
-            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,jfif|max:2048', 
-        ]);
-
-        $user->name = $validated['name'];
-        $user->default_language = $validated['default_language'];
-
-        if ($request->hasFile('image')) {
-            // Remove old image if it exists
-            if (!empty($user->image)) {
-                Storage::disk('public')->delete($user->image);
-            }
-            // Store new image
-            $path = $request->file('image')->store('user_images', 'public');
-            $user->image = $path;
-        }
-
-        $user->save();
-
-        return $this->successResponse([
-            'user' => new UserResource($user),  
-        ],'User Details Updated Successfully', 200);
     }
 
 } 
