@@ -648,4 +648,23 @@ class AuthController extends BaseController
         return redirect()->away($finalRedirectUrl);
     }
 
+    public function destroyConnection(Request $request, $id)
+    {
+        $user = $request->user();
+
+        $connection = OauthConnection::where('id', $id)->where('user_id', $user->id)->first();
+
+        if (! $connection) {
+            return response()->json([
+                'error' => 'Connection not found or not authorized.'
+            ], 404);
+        }
+
+        $connection->delete();
+
+        return $this->successResponse([
+            'user' => new UserResource($user),
+        ], 'Connection Removed Successfully', 200);
+    }
+
 } 

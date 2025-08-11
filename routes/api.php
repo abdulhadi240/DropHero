@@ -33,6 +33,7 @@ Route::prefix('auth')->group(function () {
     Route::get('/facebook/ads/callback', [AuthController::class, 'handleFacebookAdsCallback'])->name('meta.ads.callback');
     Route::get('/shopify', [AuthController::class, 'redirectToShopify'])->middleware('auth:sanctum');
     Route::get('/shopify/callback', [AuthController::class, 'handleShopifyCallback'])->name('api.shopify.callback');
+    Route::delete('/connection/{connection_id}', [AuthController::class, 'destroyConnection'])->middleware('auth:sanctum');
 });
 
 // Protected Routes
