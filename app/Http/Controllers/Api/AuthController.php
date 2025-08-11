@@ -444,16 +444,22 @@ class AuthController extends BaseController
         }
     }
 
-    public function redirectToFacebookAds()
+    public function redirectToFacebookAds(Request $request)
     {
-        return Socialite::driver('facebook')->scopes(['ads_read','business_management','pages_read_engagement'
-            ,'pages_manage_ads','pages_show_list',])->stateless()->redirectUrl(route('meta.ads.callback'))->redirect();
+        $user = $request->user(); 
+
+        $callbackUrl = URL::signedRoute('meta.ads.callback', ['uid' => $user->id]);
+
+        return Socialite::driver('facebook')->scopes(['ads_read','business_management','pages_read_engagement','pages_manage_ads','pages_show_list',
+        ])->stateless()->redirectUrl($callbackUrl)->redirect();
     }
 
-    public function handleFacebookAdsCallback()
+    public function handleFacebookAdsCallback(Request $request)
     {
         try 
         {
+            $userId = $request->query('uid');
+            $user = User::findOrFail($userId);
             $socialUser = Socialite::driver('facebook')->stateless()->user();
 
             $facebookId = $socialUser->getId();
@@ -470,11 +476,7 @@ class AuthController extends BaseController
             $pages = $pagesResponse['data'] ?? [];
             $pageId = $pages[0]['id'] ?? null;
             $allPageIds = array_column($pages, 'id');
-
-            $user = auth()->user();
-            if (!$user) {
-                return response()->json(['error' => 'User not authenticated.'], 401);
-            }
+            
             OauthConnection::updateOrCreate(
                 [
                     'provider' => 'meta_ad',
