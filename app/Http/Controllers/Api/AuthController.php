@@ -18,6 +18,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\URL;
 
 class AuthController extends BaseController
 {
@@ -308,7 +309,8 @@ class AuthController extends BaseController
 
     public function redirectToFacebook()
     {
-        return Socialite::driver('facebook')->stateless()->redirect();
+        return Socialite::driver('facebook')->stateless()->scopes(['email','public_profile','ads_read','business_management','pages_read_engagement','pages_manage_ads','pages_show_list',
+        ])->redirect();
     }
 
     public function handleFacebookCallback()
@@ -450,7 +452,7 @@ class AuthController extends BaseController
 
         $callbackUrl = URL::signedRoute('meta.ads.callback', ['uid' => $user->id]);
 
-        return Socialite::driver('facebook')->scopes(['ads_read','business_management','pages_read_engagement','pages_manage_ads','pages_show_list',
+        return Socialite::driver('facebook')->scopes(['email','public_profile','ads_read','business_management','pages_read_engagement','pages_manage_ads','pages_show_list',
         ])->stateless()->redirectUrl($callbackUrl)->redirect();
     }
 
@@ -476,7 +478,7 @@ class AuthController extends BaseController
             $pages = $pagesResponse['data'] ?? [];
             $pageId = $pages[0]['id'] ?? null;
             $allPageIds = array_column($pages, 'id');
-            
+
             OauthConnection::updateOrCreate(
                 [
                     'provider' => 'meta_ad',
