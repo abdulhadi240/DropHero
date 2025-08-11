@@ -233,7 +233,7 @@ class AuthController extends BaseController
                             'user_id' => $existingUser->id,
                             'provider' => 'google',
                             'provider_id' => $googleId,
-                            'access_token' => Crypt::encryptString($socialUser->token),
+                            'access_token' => $socialUser->token,
                             'refresh_token' =>  $socialUser->refreshToken ?? null,
                             'expires_at' => null,
                             'metadata' => [
@@ -274,7 +274,7 @@ class AuthController extends BaseController
                     'user_id' => $user->id,
                     'provider' => 'google',
                     'provider_id' => $googleId,
-                    'access_token' => Crypt::encryptString($socialUser->token),
+                    'access_token' => $socialUser->token,
                     'refresh_token' => $socialUser->refreshToken ?? null,
                     'expires_at' => null,
                     'metadata' => [
@@ -342,7 +342,7 @@ class AuthController extends BaseController
                                 'user_id' => $existingUser->id,
                                 'provider' => 'facebook',
                                 'provider_id' => $facebookId,
-                                'access_token' => Crypt::encryptString($socialUser->token),
+                                'access_token' => $socialUser->token,
                                 'refresh_token' =>  $socialUser->refreshToken ?? null,
                                 'expires_at' => null,
                                 'metadata' => [
@@ -382,7 +382,7 @@ class AuthController extends BaseController
                             'user_id' => $user->id,
                             'provider' => 'facebook',
                             'provider_id' => $facebookId,
-                            'access_token' => Crypt::encryptString($socialUser->token),
+                            'access_token' => $socialUser->token,
                             'refresh_token' =>  $socialUser->refreshToken ?? null,
                             'expires_at' => null,
                             'metadata' => [
@@ -410,7 +410,7 @@ class AuthController extends BaseController
                         'user_id' => $user->id,
                         'provider' => 'facebook',
                         'provider_id' => $facebookId,
-                        'access_token' => Crypt::encryptString($socialUser->token),
+                        'access_token' => $socialUser->token,
                         'refresh_token' =>  $socialUser->refreshToken ?? null,
                         'expires_at' => null,
                         'metadata' => [
@@ -452,8 +452,13 @@ class AuthController extends BaseController
 
         $callbackUrl = URL::signedRoute('meta.ads.callback', ['uid' => $user->id]);
 
-        return Socialite::driver('facebook')->scopes(['email','public_profile','ads_read','business_management','pages_read_engagement','pages_manage_ads','pages_show_list',
+        $redirectResponse= Socialite::driver('facebook')->scopes(['email','public_profile','ads_read','business_management','pages_read_engagement','pages_manage_ads','pages_show_list',
         ])->stateless()->redirectUrl($callbackUrl)->redirect();
+
+        $installUrl = $redirectResponse->getTargetUrl();
+        return response()->json([
+            'install_url' => $installUrl,
+        ]);
     }
 
     public function handleFacebookAdsCallback(Request $request)
@@ -486,7 +491,7 @@ class AuthController extends BaseController
                     'user_id' => $user->id
                 ],
                 [
-                    'access_token' => Crypt::encryptString($accessToken),
+                    'access_token' => $accessToken,
                     'refresh_token' => $socialUser->refreshToken ?? null,
                     'expires_at' => null,
                     'metadata' => [
@@ -624,14 +629,7 @@ class AuthController extends BaseController
                 ],
             ]
         );
-    //    \Log::info('token: ' . $accessToken);
-
-    //     $shopifyAccessTokenEncrypt = Crypt::encryptString($accessToken);
-    //     \Log::info('encrypt token: ' . $shopifyAccessTokenEncrypt);
-
-    //     $shopifyAccessTokenDecrypt = Crypt::decryptString($shopifyAccessTokenEncrypt);
-    //     \Log::info('decrypt token: ' . $shopifyAccessTokenDecrypt);
-
+        
         // Clean the redirectTo URL to remove any problematic characters
         $cleanRedirectTo = rtrim(trim($redirectTo), '\'"}/`');
 
