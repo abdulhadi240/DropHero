@@ -51,6 +51,8 @@ Route::middleware('auth:sanctum')->group(function () {
         ]);
     });
 
+    Route::post('/user/update-details',[AuthController::class, 'updateDetails']);
+
     // FB Ad Data Routes (Chrome Plugin API)
     Route::prefix('fb-ad-data')->group(function () {
         Route::post('/', [FbAdDataController::class, 'store']);

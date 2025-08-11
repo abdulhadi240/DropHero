@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Storage;
 
 class AuthController extends BaseController
 {
@@ -667,6 +668,36 @@ class AuthController extends BaseController
         return $this->successResponse([
             'user' => new UserResource($user),
         ], 'Connection Removed Successfully', 200);
+    }
+
+    public function updateDetails(Request $request)
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'default_language' => 'required|string|max:10',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,jfif|max:2048', 
+        ]);
+
+        $user->name = $validated['name'];
+        $user->default_language = $validated['default_language'];
+
+        if ($request->hasFile('image')) {
+            // Remove old image if it exists
+            if (!empty($user->image)) {
+                Storage::disk('public')->delete($user->image);
+            }
+            // Store new image
+            $path = $request->file('image')->store('user_images', 'public');
+            $user->image = $path;
+        }
+
+        $user->save();
+
+        return $this->successResponse([
+            'user' => new UserResource($user),  
+        ],'User Details Updated Successfully', 200);
     }
 
 } 
