@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Storage;
+use Session;
 
 class AuthController extends BaseController
 {
@@ -450,27 +451,58 @@ class AuthController extends BaseController
     public function redirectToFacebookAds(Request $request)
     {
         $user = $request->user();
-        session(['fb_ads_uid' => $user->id]);
+        if (!$user) {
+            return response()->json(['error' => 'Invalid user'], 404);
+        }
+
+        $statePayload = base64_encode(json_encode([
+            'user_id' => $user->id,
+        ]));
 
         $callbackUrl = route('meta.ads.callback');
 
-        $redirectResponse= Socialite::driver('facebook')->scopes(['email','public_profile','ads_read','business_management','pages_read_engagement','pages_manage_ads','pages_show_list',
-        ])->stateless()->redirectUrl($callbackUrl)->redirect();
+        $facebookDriver = Socialite::driver('facebook')->stateless();
 
-        $installUrl = $redirectResponse->getTargetUrl();
+        // Facebook OAuth base URL with your redirect URI
+        $baseAuthUrl = 'https://www.facebook.com/v23.0/dialog/oauth';
+
+        // Build initial URL with redirect_uri and scopes
+        $queryParams = [
+            'client_id' => config('services.facebook.client_id'),
+            'redirect_uri' => $callbackUrl,
+            'response_type' => 'code',
+            'scope' => implode(',', [
+                'email',
+                'public_profile',
+                'ads_read',
+                'business_management',
+                'pages_read_engagement',
+                'pages_manage_ads',
+                'pages_show_list',
+            ]),
+            'state' => $statePayload,
+        ];
+
+        $oauthUrl = $baseAuthUrl . '?' . http_build_query($queryParams);
+
         return response()->json([
-            'install_url' => $installUrl,
+            'install_url' => $oauthUrl,
         ]);
     }
+
 
     public function handleFacebookAdsCallback(Request $request)
     {
         try 
         {
-            $userId = session('fb_ads_uid');
-            if (!$userId) {
-                throw new \Exception('User session expired or invalid.');
+            $state = $request->input('state');
+            $decodedState = json_decode(base64_decode($state), true);
+
+            if (!$decodedState || !isset($decodedState['user_id'])) {
+                throw new \Exception('Invalid OAuth state parameter.');
             }
+
+            $userId = $decodedState['user_id'];
             $user = User::findOrFail($userId);
             $socialUser = Socialite::driver('facebook')->stateless()->user();
 
@@ -512,7 +544,6 @@ class AuthController extends BaseController
                 ]
             );
 
-            session()->forget('fb_ads_uid'); 
             // $user->tokens()->delete(); // Revoke old tokens
             // $token = $user->createToken('auth_token')->plainTextToken;
             $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
