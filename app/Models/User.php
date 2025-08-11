@@ -26,6 +26,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'image',
         'credits',
         'trial_used',
         'last_login_at',
