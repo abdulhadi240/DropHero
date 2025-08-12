@@ -51,7 +51,7 @@ class UserController extends BaseController
         // Fetch Shopify connections for this user
         $stores = OAuthConnection::where('user_id', $user->id)->where('provider', 'shopify')->paginate(15);
 
-       if ($stores->isEmpty()) {
+        if ($stores->isEmpty()) {
             return response()->json([
                 'message' => 'No Shopify stores connected yet.'
             ], 404);
@@ -60,5 +60,42 @@ class UserController extends BaseController
         return $this->successResponse([
             'stores' => $stores,  
         ],'User Shopify Stores Fetched Successfully', 200);
+    }
+
+    public function fetchMetaPages(Request $request)
+    {
+        $user = $request->user();
+
+        $facebookToken = OAuthConnection::where('user_id', $user->id)->whereIn('provider', ['facebook', 'meta_ad'])?->value('access_token');
+        // $facebookToken = config('meta.ad_token');
+        if(!$facebookToken) {
+            return response()->json([
+                'error' => 'Facebook Account Not Connected.'
+            ], 400);
+        }
+
+        try {
+            // Fetch pages from Facebook Graph API
+            $response = Http::get('https://graph.facebook.com/v23.0/me/accounts', [
+                'access_token' => $facebookToken
+            ]);
+
+            if ($response->failed()) {
+                return response()->json([
+                    'error' => 'Failed to fetch Facebook pages.',
+                    'details' => $response->json()
+                ], 500);
+            }
+
+            return $this->successResponse([
+                $pages = $response->json()['data'] ?? [],  
+            ],'User Facebook Pages Fetched Successfully', 200);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'error' => 'Something Went Wrong.',
+                'message' => $e->getMessage()
+            ], 500);
+        }
     }
 }

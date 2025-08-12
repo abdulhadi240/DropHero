@@ -54,6 +54,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/user/update-details',[UserController::class, 'updateDetails']);
     Route::get('/user/shopify-stores',[UserController::class, 'fetchShopifyAccounts']);
+    Route::get('/user/facebook-pages',[UserController::class, 'fetchMetaPages']);
 
     // FB Ad Data Routes (Chrome Plugin API)
     Route::prefix('fb-ad-data')->group(function () {
