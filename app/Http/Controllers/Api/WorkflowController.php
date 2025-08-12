@@ -7,6 +7,7 @@ use App\Models\Workflow;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
+
 class WorkflowController extends BaseController
 {
     /**
@@ -136,6 +137,7 @@ class WorkflowController extends BaseController
      */
     public function pollN8NPublish($id)
     {
+        // Todo: add limit for a workflow and show error messages
         $user = auth()->user();
         $workflow = Workflow::where('user_id', $user->id)->findOrFail($id);
         $response = Http::asForm()->post('https://ricom.app.n8n.cloud/webhook/status', [
@@ -163,7 +165,17 @@ class WorkflowController extends BaseController
             ]);
         }
 
-        return $this->successResponse($response->json(), 'N8N publish status polled');
+        $detailedStatus = is_string($workflow->detailed_status)
+            ? json_decode($workflow->detailed_status, true)
+            : $workflow->detailed_status;
+
+        $data = array_merge($detailedStatus, [
+            'status' => $workflow->status,
+            'type'   => $workflow->type,
+        ]);
+
+        // return $this->successResponse($response->json(), 'N8N publish status polled');
+        return $this->successResponse($data, 'N8N publish status polled');
     }
 
     /**
