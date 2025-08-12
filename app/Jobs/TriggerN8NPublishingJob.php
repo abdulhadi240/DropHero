@@ -19,10 +19,12 @@ class TriggerN8NPublishingJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public $workflowId;
+    public $shopifyDomain;
 
-    public function __construct($workflowId)
+    public function __construct($workflowId, $shopifyDomain)
     {
         $this->workflowId = $workflowId;
+        $this->shopifyDomain = $shopifyDomain;
     }
 
     public function handle()
@@ -36,15 +38,17 @@ class TriggerN8NPublishingJob implements ShouldQueue
         $token = config('meta.ad_token');
         $accountId = config('meta.account_id');
         $pageId = config('meta.page_id');
-        $shopify_token = config('meta.shopify_token');
-        $shopify_url= config('meta.shopify_url');
 
-        $shopifyToken = $workflow->user->shopifyConnection;
+        $shopifyToken = $workflow->user->oauthConnections()->where('provider', 'shopify')->where('metadata->shop_domain', $this->shopifyDomain)->value('access_token');
+        if (! $shopifyToken) {
+            $shopifyToken = optional($workflow->user->shopifyConnection)->access_token;
+        }
         $facebookToken = $workflow->user->facebookConnection;
         $shopifyAccessToken = null;
         $facebookAccessToken = null;
+
         try {
-            $shopifyAccessToken = $shopifyToken ? $shopifyToken->access_token : null;
+           $shopifyAccessToken = $shopifyToken ?: null;
         } catch (DecryptException $e) {
             Log::warning("Failed to decrypt Shopify token for user {$workflow->user_id}: " . $e->getMessage());
         }
@@ -85,14 +89,11 @@ class TriggerN8NPublishingJob implements ShouldQueue
                 'INTEREST ID' => $facebook['interest']['id'] ?? '',
                 'INTEREST NAME' => $facebook['interest']['name'] ?? '',
 
-                // 'SHOPIFY URL' => $shopify_url,
-                // 'X-Shopify-Access-Token' => $shopify_token,
-
                 'SHOPIFY URL' => $workflow->configuration['shopify_store'] ?? null,
                 'X-Shopify-Access-Token' => $shopifyAccessToken,
 
-                'FACEBOOK ACCESS TOKEN' => $token,
                 'IMAGE AD'=> "TRUE",
+                'FACEBOOK ACCESS TOKEN' => $token,
                 'ACT ID' => $accountId,
                 'PAGE ID' => $pageId,
                 'RUN ID' => $workflow->id,
@@ -150,5 +151,14 @@ class TriggerN8NPublishingJob implements ShouldQueue
             return $data;
         }
         return $data === null ? '' : $data;
+    }
+
+    public function failed(\Throwable $exception)
+    {
+        Workflow::where('id', $this->workflowId)
+            ->update([
+                'status' => 'failed',
+                'error_message' => $exception->getMessage(),
+            ]);
     }
 } 
