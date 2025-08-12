@@ -87,9 +87,14 @@ class UserController extends BaseController
                 ], 500);
             }
 
-            return $this->successResponse([
-                $pages = $response->json()['data'] ?? [],  
-            ],'User Facebook Pages Fetched Successfully', 200);
+            $pages = $response->json()['data'] ?? [];
+
+            // Remove access_token from each page
+            $pages = collect($pages)->map(function ($page) {
+                unset($page['access_token']);
+                return $page;
+            })->values()->all();
+            return $this->successResponse( $pages ,'User Facebook Pages Fetched Successfully', 200);
 
         } catch (\Exception $e) {
             return response()->json([
