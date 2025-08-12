@@ -151,10 +151,12 @@ class AuthController extends BaseController
             RateLimiter::hit($key, $decayMinutes * 60);
 
             $status = Password::sendResetLink($request->only('email'));
-            return $status === Password::RESET_LINK_SENT
-                ? $this->successResponse(null, 'Password Reset Link Sent To Your Email')
-                : $this->serverErrorResponse('Unable To Send Reset Link.');
-
+            if ($status === Password::RESET_LINK_SENT) {
+                return $this->successResponse(null, 'Password Reset Link Sent To Your Email');
+            }
+            return $this->validationErrorResponse([
+                'email' => [__($status)]
+            ]);
         } catch (ValidationException $e) {
             return $this->validationErrorResponse($e->errors());
         } catch (\Exception $e) {

@@ -201,7 +201,7 @@ class FbAdDataController extends BaseController
     /**
      * Publish workflow to platforms (Phase 2)
      */
-    public function publishToPlatforms($workflowId)
+    public function publishToPlatforms(Request $request, $workflowId)
     {
         try {
             $user = auth()->user();
@@ -228,20 +228,53 @@ class FbAdDataController extends BaseController
             //     ], 'Cannot publish to platforms - missing connections');
             // }
 
+            $shopifyStoreId = $request->input('shopify_store_id');
+
+            if ($shopifyStoreId) {
+                // If multiple shopify connections are stored in a table
+                $shopifyStore = $user->oauthConnections()->where('provider', 'shopify')->where('provider_id', $shopifyStoreId)->first();
+
+                if (!$shopifyStore) {
+                    return $this->validationErrorResponse([], 'Selected Shopify store not found');
+                }
+
+                $shopifyDomain = $shopifyStore->metadata['shop_domain'] ?? null;
+            } else {
+                // Fallback to user's default shopify store
+                $shopifyDomain = $user->shopifyConnection?->metadata['shop_domain'] ?? null;
+            }
+
+            // --- Fetch selected or default Meta Page ---
+            $metaPageId = $request->input('meta_page_id');
+            $metaAdAccountId = $request->input('meta_ad_account');
+
+            if ($metaPageId && $metaAdAccountId) {
+                $selectedMeta = [
+                    'page_id' => $metaPageId,
+                    'ad_account' => $metaAdAccountId
+                ];
+            } else {
+                $selectedMeta = [
+                    'page_id' => config('meta.page_id'),
+                    'ad_account' => config('meta.account_id')
+                ];
+            }
+
+
             // Update workflow status
             $workflow->update([
                 'type' => 'shopify_product',
                 'status' => 'processing',
                 'configuration' => array_merge($workflow->configuration ?? [], [
-                    'shopify_store' => $user->shopifyConnection?->metadata['shop_domain'] ?? null,
+                    'shopify_store' =>  $shopifyDomain,
                     // 'meta_ad_account' => $user->facebookConnection?->metadata['meta_ad_account'] ?? null,
-                    'meta_ad_account' =>  config('meta.account_id'),
-                    'meta_page_id' => config('meta.page_id'),
+                    'meta_ad_account' =>  $selectedMeta['ad_account'],
+                    'meta_page_id' => $selectedMeta['page_id'],
                 ])
             ]);
 
             // Dispatch job to handle n8n publishing and polling
-            TriggerN8NPublishingJob::dispatch($workflow->id);
+            TriggerN8NPublishingJob::dispatch($workflow->id, $shopifyDomain);
 
             return $this->successResponse([
                 'workflow_id' => $workflow->id,

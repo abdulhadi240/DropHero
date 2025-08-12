@@ -58,9 +58,9 @@ class FetchWorkflowStatus extends Action
             ];
 
             // Check if shopify_creation_status is FINISHED → set main status to completed
-            if (($n8nStatus['shopify creation']) === 'FINISHED') {
-                $updateData['status'] = 'completed'; 
-            }
+            // if (($n8nStatus['shopify creation']) === 'FINISHED') {
+            //     $updateData['status'] = 'completed'; 
+            // }
 
             // Update workflow
             $workflow->update($updateData);
