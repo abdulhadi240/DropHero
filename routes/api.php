@@ -73,8 +73,8 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Manual N8N polling endpoints (rate-limited)
-    Route::middleware('throttle:6,1')->get('/workflows/{id}/poll-n8n-content', [WorkflowController::class, 'pollN8NContent']);
-    Route::middleware('throttle:6,1')->get('/workflows/{id}/poll-n8n-publish', [WorkflowController::class, 'pollN8NPublish']);
+    Route::middleware('throttle:3,1')->get('/workflows/{id}/poll-n8n-content', [WorkflowController::class, 'pollN8NContent']);
+    Route::middleware('throttle:3,1')->get('/workflows/{id}/poll-n8n-publish', [WorkflowController::class, 'pollN8NPublish']);
 
     // Payment Routes (commented out until controllers are created)
     // Route::prefix('payments')->group(function () {

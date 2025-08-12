@@ -16,6 +16,8 @@ class UserResource extends JsonResource
     public function toArray(Request $request): array
     {   
         $lastConnected = $this->oauthConnections()->latest('created_at')->first();
+        $connections = $this->oauthConnections()->orderBy('created_at', 'asc')->get()->groupBy('provider')
+                            ->map(fn ($group) => $group->first());
         return [
             'id' => $this->id,
             'name' => $this->name,
@@ -26,9 +28,13 @@ class UserResource extends JsonResource
             'role' => $this->getRoleNames(),
             'language' => $this->default_language,
             'shopify_connected'  => $this->oauthConnections()->where('provider', 'shopify')->exists(),
+            'shopify_connection_id'=> $connections['shopify']->id ?? null,
             'google_connected'   => $this->oauthConnections()->where('provider', 'google')->exists(),
+            'google_connection_id' => $connections['google']->id ?? null,
             'facebook_connected' => $this->oauthConnections()->where('provider', 'facebook')->exists(),
+             'facebook_connection_id'=> $connections['facebook']->id ?? null,
             'meta_connected'     => $this->oauthConnections()->where('provider', 'meta_ad')->exists(),
+            'meta_connection_id'   => $connections['meta_ad']->id ?? null,
             // 'last_connected' => $lastConnected?->created_at,
             'credits' => $this->credits, 
             'trial_used' => $this->trial_used,
