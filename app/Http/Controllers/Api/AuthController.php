@@ -131,6 +131,16 @@ class AuthController extends BaseController
     public function forgotPassword(Request $request)
     {
         try {
+
+            if (
+                empty(config('mail.mailers.smtp.username')) ||
+                empty(config('mail.mailers.smtp.password')) ||
+                empty(config('mail.from.address'))
+            ) {
+                return $this->serverErrorResponse(
+                    'Password reset failed: Please contact support.'
+                );
+            }
             $validated = $request->validate([
                 'email' => 'required|email|exists:users,email'
             ]);
