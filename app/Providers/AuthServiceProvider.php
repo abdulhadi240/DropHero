@@ -19,6 +19,9 @@ use App\Models\FbAdData;
 use App\Policies\FbAdDataPolicy;
 use App\Models\WebhookLog;
 use App\Policies\WebhookLogPolicy;
+use App\Models\Plan;
+use App\Policies\PlanPolicy;
+
 
 class AuthServiceProvider extends ServiceProvider
 {
@@ -34,6 +37,7 @@ class AuthServiceProvider extends ServiceProvider
         Workflow::class => WorkflowPolicy::class,
         FbAdData::class =>  FbAdDataPolicy::class,
         WebhookLog::class =>  WebhookLogPolicy::class,
+        Plan::class =>  PlanPolicy::class,
     ];
 
     public function register(): void

@@ -20,6 +20,7 @@ use Laravel\Nova\Http\Requests\NovaRequest;
 use Vyuldashev\NovaPermission\NovaPermissionTool;
 use App\Nova\Role;
 use App\Nova\Permission;
+use App\Nova\Plan;
 
 class NovaServiceProvider extends NovaApplicationServiceProvider
 {
@@ -54,6 +55,10 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                     MenuItem::resource(Workflow::class),
                     MenuItem::resource(WebhookLog::class),
                 ])->icon('cog')->collapsable(),
+
+                MenuSection::make('Plans & Payments', [
+                    MenuItem::resource(Plan::class),
+                ])->icon('banknotes')->collapsable(),
 
                 MenuSection::make('Analytics', [
     
