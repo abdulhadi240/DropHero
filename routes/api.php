@@ -4,8 +4,8 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\FbAdDataController;
 use App\Http\Controllers\Api\WorkflowController;
 use App\Http\Controllers\Api\UserController;
-// use App\Http\Controllers\Api\PaymentController;
-// use App\Http\Controllers\Api\SubscriptionController;
+use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\WebhookController;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -36,6 +36,8 @@ Route::prefix('auth')->group(function () {
     Route::get('/shopify/callback', [AuthController::class, 'handleShopifyCallback'])->name('api.shopify.callback');
     Route::delete('/connection/{connection_id}', [AuthController::class, 'destroyConnection'])->middleware('auth:sanctum');
 });
+
+Route::get('/plans', [SubscriptionController::class, 'fetchAllProducts']);
 
 // Protected Routes
 Route::middleware('auth:sanctum')->group(function () {
@@ -78,22 +80,22 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('throttle:3,1')->get('/workflows/{id}/poll-n8n-publish', [WorkflowController::class, 'pollN8NPublish']);
 
     // Payment Routes (commented out until controllers are created)
-    // Route::prefix('payments')->group(function () {
-    //     Route::get('/', [PaymentController::class, 'index']);
-    //     Route::post('/', [PaymentController::class, 'store']);
-    //     Route::get('/{payment}', [PaymentController::class, 'show']);
-    // });
+    Route::prefix('payments')->group(function () {
+        Route::get('/', [PaymentController::class, 'index']);
+        Route::post('/', [PaymentController::class, 'store']);
+        Route::get('/{payment}', [PaymentController::class, 'show']);
+    });
 
     // Subscription Routes (commented out until controllers are created)
-    // Route::prefix('subscriptions')->group(function () {
-    //     Route::get('/', [SubscriptionController::class, 'index']);
-    //     Route::post('/', [SubscriptionController::class, 'store']);
-    //     Route::get('/{subscription}', [SubscriptionController::class, 'show']);
-    //     Route::delete('/{subscription}', [SubscriptionController::class, 'cancel']);
-    // });
+    Route::prefix('subscriptions')->group(function () {
+        Route::get('/', [SubscriptionController::class, 'index']);
+        Route::post('/subscribe', [SubscriptionController::class, 'store']);
+        Route::get('/{subscription}', [SubscriptionController::class, 'show']);
+        Route::delete('/{subscription}', [SubscriptionController::class, 'cancel']);
+    });
 });
 
 Route::prefix('webhooks')->group(function () {
-    // Route::post('/paddle', [WebhookController::class, 'handlePaddleWebhook']);
+    Route::post('/paddle', [WebhookController::class, 'handlePaddleWebhook']);
     Route::post('/n8n', [WebhookController::class, 'handleN8NWebhook']);
 });

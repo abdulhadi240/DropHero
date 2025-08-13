@@ -31,6 +31,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'manage-workflow',
             'manage-fb-ad-data',
             'view-permission',
+            'manage-plan',
         ];
 
         foreach ($permissions as $perm) {
