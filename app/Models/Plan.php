@@ -30,4 +30,24 @@ class Plan extends Model
         'paddle_updated_at' => 'datetime',
         'features' => 'array',
     ];
+
+    public function setFeaturesAttribute($value)
+    {
+        if (is_array($value)) {
+            $value = array_map(function ($v) {
+                if (is_numeric($v)) {
+                    return strpos((string) $v, '.') !== false ? (float) $v : (int) $v;
+                }
+                if ($v === 'true' || $v === true) {
+                    return true;
+                }
+                if ($v === 'false' || $v === false) {
+                    return false;
+                }
+                return $v;
+            }, $value);
+        }
+
+        $this->attributes['features'] = json_encode($value);
+    }
 }

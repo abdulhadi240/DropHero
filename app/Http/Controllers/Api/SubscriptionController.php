@@ -9,13 +9,14 @@ use App\Models\Plan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Carbon\Carbon;
+use Laravel\Paddle\Cashier;
 
 class SubscriptionController extends BaseController
 {
     public function fetchAllProducts()
     {
-        $apiKey = env('PADDLE_API_KEY');
-        // dd(env('PADDLE_API_KEY'));
+        $apiKey = config('paddle.api_key');
+        //   dd(config('paddle.api_key'));
         $response = Http::withHeaders([
             'Authorization' => 'Bearer ' . $apiKey,
             'Accept'        => 'application/json',
@@ -80,6 +81,25 @@ class SubscriptionController extends BaseController
         // ]);
     }
 
+    public function showAllProducts()
+    {
+        $plans = Plan::paginate(15);
+
+        return $this->successResponse(
+            $plans, 'All Plans Fetched Successfully');
+    }
+
+    public function index(Request $request)
+    {
+        $user = auth()->user();
+        // this fetch data from database no
+        // $subscriptions = $user->subscriptions; 
+
+        // return response()->json([
+        //     'subscriptions' => $subscriptions
+        // ]);
+    }
+
     public function store(Request $request)
     {
         $request->validate([
@@ -87,16 +107,12 @@ class SubscriptionController extends BaseController
             'redirect_to' => 'required|url'
         ]);
 
-        $user = $request->user();
+        $user = auth()->user();
         $plan = Plan::where('plan_id', $request->plan_id)->first();
+        //   dd(config('paddle.api_key'));
+        $checkout = $request->user()->checkout($plan->name)
+            ->returnTo($request->redirect_to);
 
-         $checkoutUrl = $user->newSubscription('default', $plan->plan_id)
-                        ->returnTo($request->input('redirect_to'))
-                        ->create();
-
-         return response()->json([
-            'checkout_url' => $checkoutUrl,
-        ]);
-       
+        return view('billing', ['checkout' => $checkout]);
     }
 }
