@@ -38,6 +38,7 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::get('/plans', [SubscriptionController::class, 'fetchAllProducts']);
+Route::get('/all-plans', [SubscriptionController::class, 'showAllProducts']);
 
 // Protected Routes
 Route::middleware('auth:sanctum')->group(function () {
@@ -89,7 +90,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Subscription Routes (commented out until controllers are created)
     Route::prefix('subscriptions')->group(function () {
         Route::get('/', [SubscriptionController::class, 'index']);
-        Route::post('/subscribe', [SubscriptionController::class, 'store']);
+        Route::post('/subscribe', [SubscriptionController::class, 'store'])->name('subscribe');
         Route::get('/{subscription}', [SubscriptionController::class, 'show']);
         Route::delete('/{subscription}', [SubscriptionController::class, 'cancel']);
     });
