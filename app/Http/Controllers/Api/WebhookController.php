@@ -4,8 +4,14 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Api\BaseController;
 use Illuminate\Http\Request;
 use App\Models\Workflow;
+use App\Models\User;
 use App\Models\WebhookLog;
+use Laravel\Paddle\Customer;
+use Laravel\Paddle\Subscription;
+use Laravel\Paddle\Transaction;
+use Laravel\Paddle\SubscriptionItem;
 use App\Jobs\CheckN8NPublishStatusJob;
+use Carbon\Carbon;
 
 class WebhookController extends BaseController
 {
@@ -46,6 +52,227 @@ class WebhookController extends BaseController
             'message' => 'Workflow Data Processed and Saved Successfully.',
             'workflow_id' => $workflow->id,
         ]);
+    }
+
+    public function handlePaddleWebhook(Request $request)
+    {
+        $signatureHeader = $request->header('Paddle-Signature');
+        $secret = config('paddle.webhook_secret');
+
+        // Parse "ts=...;h1=..."
+        parse_str(str_replace([';', ' '], ['&', ''], $signatureHeader), $parts);
+        $timestamp = $parts['ts'] ?? null;
+        $hash = $parts['h1'] ?? null;
+
+        if (!$timestamp || !$hash) {
+            \Log::warning('Missing Paddle signature parts', ['header' => $signatureHeader]);
+            return response()->json(['error' => 'Invalid signature'], 400);
+        }
+
+        // Canonicalize JSON body
+        $data = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $canonical = json_encode($data, JSON_UNESCAPED_SLASHES);
+
+        // Build string to sign
+        $stringToSign = $timestamp . ':' . $canonical;
+
+        $expected = hash_hmac('sha256', $stringToSign, $secret);
+
+        if (!hash_equals($expected, $hash)) {
+            \Log::warning('Invalid Paddle signature', [
+                'header'   => $signatureHeader,
+                'expected' => $expected,
+                'stringToSign' => $stringToSign,
+            ]);
+            return response()->json(['error' => 'Invalid signature'], 400);
+        }
+
+        // Timestamp expiry check
+        if (abs(time() - (int) $timestamp) > 300) {
+            return response()->json(['error' => 'Stale signature'], 400);
+        }
+
+        // If Valid
+        // \Log::info('Valid Paddle webhook', $data);
+        $payload = $request->all();
+        $eventType  = data_get($payload, 'event_type');
+        $customerId = data_get($payload, 'data.customer_id'); // Paddle customer id (ctm_xxx)
+
+        // Try to attach to the owning User via the Cashier customer relation
+        $user = null;
+        if ($customerId) {
+            $user = User::whereHas('customer', function ($q) use ($customerId) {
+                $q->where('paddle_id', $customerId);
+            })->first();
+        }
+
+        if ($user) {
+            // attach via polymorphic relation
+            $user->webhookLogs()->create([
+                'provider' => 'paddle',
+                'url'      => $request->fullUrl(),
+                'payload'  => $payload,
+            ]);
+        } else {
+            // standalone entry (morphable_type/id remain null)
+            WebhookLog::create([
+                'provider' => 'paddle',
+                'url'      => $request->fullUrl(),
+                'payload'  => $payload,
+            ]);
+        }
+
+        //Step 1 - Transaction Created
+        if ($payload['event_type'] === 'transaction.created') {
+            $this->handleTransaction($payload['data']);
+        }
+
+        //Step 2 - Address created
+
+        //Step 3 - Transaction Updated : 1 time
+        if ($payload['event_type'] === 'transaction.updated') {
+            $this->handleTransaction($payload['data']);
+        }
+
+        //Step 4 - Transaction Ready
+
+        //Step 5 - Transaction Updated : 2 time
+
+        //Step 6 - Transaction Paid
+        if ($payload['event_type'] === 'transaction.paid') {
+            $this->handleTransaction($payload['data']);
+        }
+
+        //Step 7 - Subscription Activated
+
+        //Step 8 - Subscription Created
+        if ($payload['event_type'] === 'subscription.created') {
+            $this->handleSubscription($payload['data']);
+        }
+
+        //Step 9 - Transaction Updated : 3 time
+
+        //Step 10 - Transaction Completed
+        if ($payload['event_type'] === 'transaction.completed') {
+            $this->handleTransaction($payload['data']);
+            $this->handleCredits($payload['data']);
+        }
+
+        //Step 11 - Transaction Updated : 4 time
+        //Step 12 - Payment Method Deleted
+        //Step 13 - Payment Method Saved
+
+        //When Payment Failed (status will remain ready)
+        if ($payload['event_type'] === 'transaction.payment_failed') {
+            $this->handleTransaction($payload['data']);
+        }
+
+        // When Subscription Updated
+        if ($payload['event_type'] === 'subscription.updated' || $payload['event_type'] === 'subscription.activated') {
+            $this->handleSubscription($payload['data']);
+        }
+        return response()->json([
+            'success' => true,
+            'message' => 'Paddle webhook processed successfully',
+            'event'   => $eventType,
+        ]);
+
+    }
+
+    protected function handleCredits(array $data)
+    {   
+        $user = User::whereHas('customer', function ($q) use ($data) {
+            $q->where('paddle_id', $data['customer_id']);
+        })->first();
+
+        $subscription = Subscription::where('paddle_id', $data['subscription_id'])->first();
+        $paymentCaptured = isset($data['payments'][0]['status']) && $data['payments'][0]['status'] === 'captured';
+        if (($data['status'] === 'paid' || $data['status'] === 'completed') && $paymentCaptured) {
+            $planCredits = $data['items'][0]['price']['custom_data']['credits_per_month'];
+            $billingCycleStart = $data['billing_period']['starts_at'] ?? null;
+                if ($billingCycleStart && $subscription->last_credits_added_at == $billingCycleStart) {
+                    return; // credits already added for this billing cycle
+                }
+            $user->increment('credits', $planCredits);
+            $subscription->update(['last_credits_added_at' => $billingCycleStart]);
+        }
+    }
+
+    protected function handleTransaction(array $data)
+    {
+        $user = User::whereHas('customer', function ($q) use ($data) {
+            $q->where('paddle_id', $data['customer_id']);
+        })->first();
+    
+        Transaction::updateOrCreate(
+            ['paddle_id' => $data['id']], // transaction id
+            [
+                'billable_id'   => $user->id,
+                'billable_type' => User::class,
+                'paddle_subscription_id' => $data['subscription_id'] ?? null,
+                'invoice_number' => $data['invoice_number'] ?? null,
+                'status'=> $data['status'],
+                'total' => $data['details']['totals']['total'],
+                'tax' => $data['details']['totals']['tax'],
+                'currency' => $data['currency_code'],
+                'billed_at' => $data['billed_at'] ?? null,
+            ]
+        );
+
+        return response()->json(['status' => 'success'], 200);
+    }
+
+    protected function handleSubscription(array $data)
+    {
+        $user = User::whereHas('customer', function ($q) use ($data) {
+            $q->where('paddle_id', $data['customer_id']);
+        })->first();
+
+        $updateData = [
+            'billable_id'   => $user->id,
+            'billable_type' => User::class,
+            'type'          => $data['items'][0]['price']['type'],
+            'status'        => $data['status'],
+            'trial_ends_at' => $data['items'][0]['trial_period']['ends_at'] ?? null,
+            'paused_at'     => $data['paused_at'] ?? null,
+            'ends_at'       => $data['current_billing_period']['ends_at'] ?? null,
+        ];
+
+        if (array_key_exists('next_billed_at', $data)) {
+            $updateData['next_billed_at'] = !empty($data['next_billed_at'])
+                ? Carbon::parse($data['next_billed_at'])->format('Y-m-d H:i:s') : null;
+        }
+
+        $subscription = Subscription::updateOrCreate(
+            ['paddle_id' => $data['id']],
+            $updateData
+        );
+
+        if ($subscription && $data['status'] === 'active') {
+            foreach ($data['items'] as $item) {
+
+                $itemUpdate = [
+                    'product_id' => $item['product']['id'],
+                    'status'     => $item['status'],
+                    'quantity'   => $item['quantity'] ?? 1,
+                ];
+
+                if (array_key_exists('next_billed_at', $item)) {
+                    $itemUpdate['next_billed_at'] =  !empty($item['next_billed_at'])
+                        ? Carbon::parse($item['next_billed_at'])->format('Y-m-d H:i:s') : null;
+                }
+
+                SubscriptionItem::updateOrCreate(
+                    [
+                        'subscription_id' => $subscription->id,
+                        'price_id'        => $item['price']['id'],
+                    ],
+                    $itemUpdate
+                );
+            }
+        }
+
+        return response()->json(['status' => 'success'], 200);
     }
 
 }
