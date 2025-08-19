@@ -91,6 +91,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('subscriptions')->group(function () {
         Route::get('/', [SubscriptionController::class, 'index']);
         Route::post('/subscribe', [SubscriptionController::class, 'store'])->name('subscribe');
+        Route::post('/upgrade-plan', [SubscriptionController::class, 'update'])->name('upgrade.plan');
+        Route::post('/downgrade-plan', [SubscriptionController::class, 'downgradePlan'])->name('downgrade.plan');
+        Route::post('/cancel-plan', [SubscriptionController::class, 'cancelPlan'])->name('cancel.plan');
+        Route::post('/update/payment-method', [SubscriptionController::class, 'updatePaymentMethod'])->name('update.payment');
         Route::get('/{subscription}', [SubscriptionController::class, 'show']);
         Route::delete('/{subscription}', [SubscriptionController::class, 'cancel']);
     });

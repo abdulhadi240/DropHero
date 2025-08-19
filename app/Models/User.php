@@ -209,4 +209,19 @@ class User extends Authenticatable
     {
         $this->update(['last_login_at' => now()]);
     }
+
+    public function webhookLogs()
+    {
+        return $this->morphMany(WebhookLog::class, 'morphable');
+    }
+
+    public function customer()
+    {
+        return $this->morphOne(\Laravel\Paddle\Customer::class, 'billable');
+    }
+
+    public function subscriptionModel(): string
+    {
+        return Subscription::class;
+    }
 }

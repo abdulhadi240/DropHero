@@ -21,6 +21,9 @@ use Vyuldashev\NovaPermission\NovaPermissionTool;
 use App\Nova\Role;
 use App\Nova\Permission;
 use App\Nova\Plan;
+use App\Nova\Subscription;
+use App\Nova\SubscriptionItem;
+use App\Nova\Transaction;
 
 class NovaServiceProvider extends NovaApplicationServiceProvider
 {
@@ -58,6 +61,9 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
 
                 MenuSection::make('Plans & Payments', [
                     MenuItem::resource(Plan::class),
+                    MenuItem::resource(Subscription::class),
+                    MenuItem::resource(SubscriptionItem::class),
+                    MenuItem::resource(Transaction::class),
                 ])->icon('banknotes')->collapsable(),
 
                 MenuSection::make('Analytics', [
