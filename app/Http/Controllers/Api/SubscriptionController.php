@@ -159,7 +159,7 @@ class SubscriptionController extends BaseController
             $activeSubscription->swapAndInvoice($newPlan->plan_id);
 
             return $this->successResponse([
-                    'message' => 'Plan upgraded immediately. You have been charged the prorated difference.',
+                    'message' => "Plan upgraded successfully. You have been charged the prorated difference.",
                     'status'  => 'success',
                 ], 200);
         }

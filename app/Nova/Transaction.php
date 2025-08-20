@@ -19,8 +19,8 @@ class Transaction extends Resource
      *
      * @var class-string<\App\Models\Transaction>
      */
-    // public static $model = \App\Models\Transaction::class;
-    public static $model = \Laravel\Paddle\Transaction::class;
+    public static $model = \App\Models\Transaction::class;
+    // public static $model = \Laravel\Paddle\Transaction::class;
 
     /**
      * The single value that should be used to represent the resource when being displayed.
