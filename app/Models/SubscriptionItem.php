@@ -7,7 +7,7 @@ use Laravel\Paddle\SubscriptionItem as PaddleSubscriptionItem;
 
 class SubscriptionItem extends PaddleSubscriptionItem
 {
-    protected $fillable = ['next_billed_at'];
+    protected $fillable = ['subscription_id', 'product_id', 'price_id', 'status', 'quantity','next_billed_at'];
 
     protected $casts = [
         'next_billed_at' => 'datetime',

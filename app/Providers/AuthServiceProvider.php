@@ -21,7 +21,12 @@ use App\Models\WebhookLog;
 use App\Policies\WebhookLogPolicy;
 use App\Models\Plan;
 use App\Policies\PlanPolicy;
-
+use App\Models\Subscription;
+use App\Policies\SubscriptionPolicy;
+use App\Models\SubscriptionItem;
+use App\Policies\SubscriptionItemPolicy;
+use App\Models\Transaction;
+use App\Policies\TransactionPolicy;
 
 class AuthServiceProvider extends ServiceProvider
 {
@@ -38,6 +43,9 @@ class AuthServiceProvider extends ServiceProvider
         FbAdData::class =>  FbAdDataPolicy::class,
         WebhookLog::class =>  WebhookLogPolicy::class,
         Plan::class =>  PlanPolicy::class,
+        Subscription::class => SubscriptionPolicy::class,
+        SubscriptionItem::class => SubscriptionItemPolicy::class,
+        Transaction::class => TransactionPolicy::class,
     ];
 
     public function register(): void

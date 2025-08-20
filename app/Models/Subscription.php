@@ -7,7 +7,8 @@ use Laravel\Paddle\Subscription as PaddleSubscription;
 
 class Subscription extends PaddleSubscription
 {
-    protected $fillable = ['next_billed_at','last_credits_added_at'];
+    protected $fillable = ['billable_type', 'billable_id ', 'type', 'paddle_id ', 'status', 'trial_ends_at', 'paused_at', 'ends_at',
+        'next_billed_at', 'last_credits_added_at'];
 
     protected $casts = [
         'next_billed_at' => 'datetime',

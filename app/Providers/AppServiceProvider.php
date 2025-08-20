@@ -3,6 +3,10 @@
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Laravel\Paddle\Cashier;
+use App\Models\Transaction;
+use App\Models\Subscription;
+use App\Models\SubscriptionItem;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -18,7 +22,9 @@ class AppServiceProvider extends ServiceProvider
      * Bootstrap any application services.
      */
     public function boot(): void
-    {
-        //
+    {   
+        Cashier::useTransactionModel(Transaction::class);
+        Cashier::useSubscriptionModel(Subscription::class);
+        Cashier::useSubscriptionItemModel(SubscriptionItem::class);
     }
 }

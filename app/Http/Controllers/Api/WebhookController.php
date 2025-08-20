@@ -7,9 +7,12 @@ use App\Models\Workflow;
 use App\Models\User;
 use App\Models\WebhookLog;
 use Laravel\Paddle\Customer;
-use Laravel\Paddle\Subscription;
-use Laravel\Paddle\Transaction;
-use Laravel\Paddle\SubscriptionItem;
+// use Laravel\Paddle\Transaction;
+// use Laravel\Paddle\Subscription;
+// use Laravel\Paddle\SubscriptionItem;
+use App\Models\Transaction;
+use App\Models\Subscription;
+use App\Models\SubscriptionItem;
 use App\Jobs\CheckN8NPublishStatusJob;
 use Carbon\Carbon;
 
@@ -185,17 +188,65 @@ class WebhookController extends BaseController
             $q->where('paddle_id', $data['customer_id']);
         })->first();
 
-        $subscription = Subscription::where('paddle_id', $data['subscription_id'])->first();
+        $subscription = Subscription::with('item.plan')->where('paddle_id', $data['subscription_id'])->first();
+        if (! $subscription) {
+            \Log::error("Subscription not found in DB", ['paddle_id' => $data['subscription_id']]);
+        } else {
+            \Log::info("Subscription found", [
+                'id' => $subscription->id,
+                'paddle_id' => $subscription->paddle_id,
+                'plan' => optional($subscription->item->plan)->name,
+            ]);
+}
         $paymentCaptured = isset($data['payments'][0]['status']) && $data['payments'][0]['status'] === 'captured';
+
         if (($data['status'] === 'paid' || $data['status'] === 'completed') && $paymentCaptured) {
-            $planCredits = $data['items'][0]['price']['custom_data']['credits_per_month'];
-            $billingCycleStart = $data['billing_period']['starts_at'] ?? null;
-                if ($billingCycleStart && $subscription->last_credits_added_at == $billingCycleStart) {
-                    return; // credits already added for this billing cycle
+            $origin = $data['origin'] ?? null;
+            // Initial subscription purchase
+            if ($origin === 'web') {
+                $planCredits = $data['items'][0]['price']['custom_data']['credits_per_month'];
+                $billingCycleStart = $data['billing_period']['starts_at'] ?? null;
+                $billingCycleStart = Carbon::parse($billingCycleStart)->toDateTimeString();
+                    if ($billingCycleStart && $subscription->last_credits_added_at == $billingCycleStart) {
+                        return; // credits already added for this billing cycle
+                    }
+        
+                $user->increment('credits', $planCredits);
+                $subscription->update(['last_credits_added_at' => $billingCycleStart]);
+            }
+
+            //Mid-cycle plan upgrade
+            if ($origin === 'subscription_update') {
+                 \Log::info('Webhook: Handling subscription_update', [
+                    'origin'          => $origin,
+                    'subscription_id' => $subscription->id ?? null,
+                    'user_id'         => $user->id ?? null,
+                ]);
+                $currentCredits = $data['items'][1]['price']['custom_data']['credits_per_month'];
+                $newCredits = $data['items'][0]['price']['custom_data']['credits_per_month'];
+                $creditDiff = $newCredits - $currentCredits;
+
+                 \Log::info('Webhook: Credit comparison', [
+                    'currentCredits' => $currentCredits,
+                    'newCredits'     => $newCredits,
+                    'creditDiff'     => $creditDiff,
+                ]);
+
+                if ($creditDiff > 0) {
+                    $user->increment('credits', $creditDiff);
+                    // update last_credits_added_at so we know we handled this cycle
+                    $subscription->update([
+                        'last_credits_added_at' => now(),
+                    ]);
                 }
-            $user->increment('credits', $planCredits);
-            $subscription->update(['last_credits_added_at' => $billingCycleStart]);
+                 \Log::info('Webhook: Credits incremented', [
+                    'addedCredits'    => $creditDiff,
+                    'newTotalCredits' => $user->credits,
+                ]);
+            }
         }
+
+       
     }
 
     protected function handleTransaction(array $data)
