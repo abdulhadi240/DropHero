@@ -138,6 +138,24 @@ class FbAdDataController extends BaseController
             }
         }
 
+        if ($request->has('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('headline', 'like', "%{$search}%")
+                ->orWhere('description', 'like', "%{$search}%")
+                ->orWhere('advertiser_name', 'like', "%{$search}%")
+                ->orWhere('primary_text', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->has('start_date')) {
+            $query->whereDate('created_at', '>=', $request->start_date);
+        }
+
+        if ($request->has('end_date')) {
+            $query->whereDate('created_at', '<=', $request->end_date);
+        }
+
         $perPage = $request->get('per_page', 10);
         $fbAdData = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
