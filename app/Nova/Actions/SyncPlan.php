@@ -71,7 +71,8 @@ class SyncPlan extends Action
                 'quantity' => [
                     'minimum' => (int) $plan->quantity_minimum,
                     'maximum' => (int) $plan->quantity_maximum,
-                ]
+                ],
+                'status' => $plan->status ? 'active' : 'archived',
             ];
               \Log::info("Payload for plan {$plan->name} (ID: {$plan->plan_id}):", $payload);
 

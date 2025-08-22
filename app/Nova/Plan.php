@@ -12,6 +12,7 @@ use Laravel\Nova\Fields\Boolean;
 use Laravel\Nova\Fields\Code;
 use Laravel\Nova\Fields\DateTime;
 use App\Nova\Actions\SyncPlan;
+use Laravel\Nova\Fields\KeyValue;
 use Laravel\Nova\Http\Requests\NovaRequest;
 
 class Plan extends Resource
@@ -49,15 +50,16 @@ class Plan extends Resource
         return [
             ID::make()->sortable(),
 
-            Text::make('Paddle Product Id')->sortable()->filterable()->hideFromIndex()->readonly(),
-            Text::make('Paddle Product Name')->readonly(),
-            Textarea::make('Paddle Product Description')->readonly(),
-            Text::make('Product Status')->hideFromIndex()->readonly(),
+            Text::make('Paddle Product Id')->sortable()->filterable()->hideFromIndex()->hideWhenCreating()->readonly(),
+            Text::make('Paddle Product Id')->showOnCreating()->hideWhenUpdating()->hideFromDetail()->rules('required', 'string')->required(),
+            Text::make('Paddle Product Name')->readonly()->hideWhenCreating(),
+            Textarea::make('Paddle Product Description')->readonly()->hideWhenCreating(),
+            Text::make('Product Status')->hideFromIndex()->readonly()->hideWhenCreating(),
 
-            Text::make('Plan Id')->sortable()->filterable()->readonly()->readonly(),
+            Text::make('Plan Id')->sortable()->filterable()->readonly()->hideWhenCreating(),
             Text::make('Name')->help('To Sync With Paddle Run Action')->rules('required','string')->required(),
             Textarea::make('Description')->hideFromIndex()->help('To Sync With Paddle Run Action')->required()->rules('required', 'string'),
-            Text::make('Type')->hideFromIndex()->readonly(),
+            Text::make('Type')->hideFromIndex()->readonly()->hideWhenCreating(),
 
             Text::make('Billing Interval')->hideFromIndex()->rules('nullable','string')
                 ->help('Enter the billing interval for the plan. Examples: "day", "week", "month", "year". If left empty, the plan will be treated as a one-time purchase.'),
@@ -66,14 +68,14 @@ class Plan extends Resource
                 ->help('Enter how often the customer will be billed in the given interval. For example, "1" with interval "month" means billed every month. If left empty, the plan will be treated as a one-time purchase.'),
 
 
-            Text::make('Trial Interval')->hideFromIndex()->readonly(),
-            Number::make('Trial Frequency')->hideFromIndex()->readonly(),
-            Boolean::make('Trial Requires Payment Method')->hideFromIndex()->readonly(),
+            Text::make('Trial Interval')->hideFromIndex()->readonly()->hideWhenCreating(),
+            Number::make('Trial Frequency')->hideFromIndex()->readonly()->hideWhenCreating(),
+            Boolean::make('Trial Requires Payment Method')->hideFromIndex()->readonly()->hideWhenCreating(),
 
-            Text::make('Tax Mode')->hideFromIndex()->readonly(),
+            Text::make('Tax Mode')->hideFromIndex()->readonly()->hideWhenCreating(),
             Currency::make('Price','unit_price_amount')->help('Add price amount according to dollers and cents e.g. 123.45')->required()
                 ->rules('required', 'numeric')->currency('USD'),
-            Text::make('Unit Price Currency')->readonly()->hideFromIndex(),
+            Text::make('Unit Price Currency')->readonly()->hideFromIndex()->hideWhenCreating(),
             Text::make('Unit Price Overrides', function () {
                 return json_encode($this->unit_price_overrides, JSON_PRETTY_PRINT);
             })->readonly()->hideFromIndex(),
@@ -83,13 +85,16 @@ class Plan extends Resource
             Number::make('Quantity Maximum')->hideFromIndex()->help('Add a limit to how many times the product can be purchased at this price in a single transaction. This can be useful for tiered pricing')->required()
                 ->rules('required', 'numeric', 'min:1', 'max:999999'),
 
-            Code::make('Features')->json()->rules('json')->hideFromIndex()
+            Code::make('Features')->json()->rules('json')->hideFromIndex()->hideWhenCreating()
                     ->help('Custom Data Response values saved in this column'),
 
-            Boolean::make('Status')->readonly(),
+            KeyValue::make('Features')->rules('json')->showOnCreating()->hideWhenUpdating()->hideFromDetail(),
 
-            DateTime::make('Paddle Created At')->readonly()->hideFromIndex(),
-            DateTime::make('Paddle Updated At')->readonly()->hideFromIndex(),
+            Boolean::make('Status')->rules('nullable')->hideWhenCreating()->filterable()
+                ->help('If checked, this plan will be visible on the frontend and users can subscribe via Paddle. If unchecked, the plan will be hidden from the frontend and marked as archived in Paddle.'),
+
+            DateTime::make('Paddle Created At')->readonly()->hideFromIndex()->hideWhenCreating(),
+            DateTime::make('Paddle Updated At')->readonly()->hideFromIndex()->hideWhenCreating(),
         ];
     }
 

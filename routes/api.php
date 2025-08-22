@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\WebhookController;
+use App\Http\Controllers\Api\GeneralTaskController;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -37,8 +38,8 @@ Route::prefix('auth')->group(function () {
     Route::delete('/connection/{connection_id}', [AuthController::class, 'destroyConnection'])->middleware('auth:sanctum');
 });
 
-Route::get('/plans', [SubscriptionController::class, 'fetchAllProducts']);
 Route::get('/all-plans', [SubscriptionController::class, 'showAllProducts']);
+Route::post('/contact-us', [GeneralTaskController::class, 'storeMessage']);
 
 // Protected Routes
 Route::middleware('auth:sanctum')->group(function () {
