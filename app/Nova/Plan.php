@@ -9,8 +9,9 @@ use Laravel\Nova\Fields\Textarea;
 use Laravel\Nova\Fields\Number;
 use Laravel\Nova\Fields\Currency;
 use Laravel\Nova\Fields\Boolean;
-use Laravel\Nova\Fields\KeyValue;
+use Laravel\Nova\Fields\Code;
 use Laravel\Nova\Fields\DateTime;
+use App\Nova\Actions\SyncPlan;
 use Laravel\Nova\Http\Requests\NovaRequest;
 
 class Plan extends Resource
@@ -54,28 +55,36 @@ class Plan extends Resource
             Text::make('Product Status')->hideFromIndex()->readonly(),
 
             Text::make('Plan Id')->sortable()->filterable()->readonly()->readonly(),
-            Text::make('Name')->readonly(),
-            Textarea::make('Description')->hideFromIndex()->readonly(),
+            Text::make('Name')->help('To Sync With Paddle Run Action')->rules('required','string')->required(),
+            Textarea::make('Description')->hideFromIndex()->help('To Sync With Paddle Run Action')->required()->rules('required', 'string'),
             Text::make('Type')->hideFromIndex()->readonly(),
 
-            Text::make('Billing Interval')->hideFromIndex()->readonly(),
-            Number::make('Billing Frequency')->hideFromIndex()->readonly(),
+            Text::make('Billing Interval')->hideFromIndex()->rules('nullable','string')
+                ->help('Enter the billing interval for the plan. Examples: "day", "week", "month", "year". If left empty, the plan will be treated as a one-time purchase.'),
+
+            Number::make('Billing Frequency')->hideFromIndex()->rules('nullable','numeric')
+                ->help('Enter how often the customer will be billed in the given interval. For example, "1" with interval "month" means billed every month. If left empty, the plan will be treated as a one-time purchase.'),
+
 
             Text::make('Trial Interval')->hideFromIndex()->readonly(),
             Number::make('Trial Frequency')->hideFromIndex()->readonly(),
             Boolean::make('Trial Requires Payment Method')->hideFromIndex()->readonly(),
 
             Text::make('Tax Mode')->hideFromIndex()->readonly(),
-            Currency::make('Price','unit_price_amount')->readonly()->currency('USD'),
+            Currency::make('Price','unit_price_amount')->help('Add price amount according to dollers and cents e.g. 123.45')->required()
+                ->rules('required', 'numeric')->currency('USD'),
             Text::make('Unit Price Currency')->readonly()->hideFromIndex(),
             Text::make('Unit Price Overrides', function () {
                 return json_encode($this->unit_price_overrides, JSON_PRETTY_PRINT);
             })->readonly()->hideFromIndex(),
 
-            Number::make('Quantity Minimum')->hideFromIndex()->readonly(),
-            Number::make('Quantity Maximum')->hideFromIndex()->readonly(),
+            Number::make('Quantity Minimum')->hideFromIndex()->help('Add a limit to how many times the product can be purchased at this price in a single transaction. This can be useful for tiered pricing')->required()
+                ->rules('required', 'numeric', 'min:1', 'max:999999'),
+            Number::make('Quantity Maximum')->hideFromIndex()->help('Add a limit to how many times the product can be purchased at this price in a single transaction. This can be useful for tiered pricing')->required()
+                ->rules('required', 'numeric', 'min:1', 'max:999999'),
 
-            KeyValue::make('Features')->hideFromIndex()->help('Custom Data Response values saves in this column'),
+            Code::make('Features')->json()->rules('json')->hideFromIndex()
+                    ->help('Custom Data Response values saved in this column'),
 
             Boolean::make('Status')->readonly(),
 
@@ -121,6 +130,8 @@ class Plan extends Resource
      */
     public function actions(NovaRequest $request): array
     {
-        return [];
+        return [
+             new SyncPlan,
+        ];
     }
 }

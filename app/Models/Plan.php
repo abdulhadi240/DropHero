@@ -33,21 +33,37 @@ class Plan extends Model
 
     public function setFeaturesAttribute($value)
     {
-        if (is_array($value)) {
-            $value = array_map(function ($v) {
-                if (is_numeric($v)) {
-                    return strpos((string) $v, '.') !== false ? (float) $v : (int) $v;
-                }
-                if ($v === 'true' || $v === true) {
-                    return true;
-                }
-                if ($v === 'false' || $v === false) {
-                    return false;
-                }
-                return $v;
-            }, $value);
+        if (is_string($value)) {
+            $value = json_decode($value, true);
         }
 
-        $this->attributes['features'] = json_encode($value);
+        if (is_array($value)) {
+            foreach ($value as &$feature) {
+                // Ensure 'value' is properly cast based on 'type'
+                if (isset($feature['type'], $feature['value'])) {
+                    switch ($feature['type']) {
+                        case 'boolean':
+                            $feature['value'] = filter_var($feature['value'], FILTER_VALIDATE_BOOLEAN);
+                            break;
+                        case 'numeric':
+                            $feature['value'] = is_numeric($feature['value']) 
+                                ? $feature['value'] + 0 
+                                : $feature['value'];
+                            break;
+                        default:
+                            $feature['value'] = (string)$feature['value'];
+                            break;
+                    }
+                }
+
+                // Ensure 'order' is integer
+                if (isset($feature['order'])) {
+                    $feature['order'] = (int)$feature['order'];
+                }
+            }
+        }
+
+        $this->attributes['features'] = json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     }
+
 }
