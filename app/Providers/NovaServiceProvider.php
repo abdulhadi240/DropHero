@@ -24,6 +24,7 @@ use App\Nova\Plan;
 use App\Nova\Subscription;
 use App\Nova\SubscriptionItem;
 use App\Nova\Transaction;
+use App\Nova\ContactUs;
 
 class NovaServiceProvider extends NovaApplicationServiceProvider
 {
@@ -65,6 +66,10 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                     MenuItem::resource(SubscriptionItem::class),
                     MenuItem::resource(Transaction::class),
                 ])->icon('banknotes')->collapsable(),
+
+                MenuSection::make('Miscellaneous', [
+                    MenuItem::resource(ContactUs::class),
+                ])->icon('squares-2x2')->collapsable(),
 
                 MenuSection::make('Analytics', [
     

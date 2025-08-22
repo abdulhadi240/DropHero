@@ -204,7 +204,7 @@ class WebhookController extends BaseController
             $origin = $data['origin'] ?? null;
             // Initial subscription purchase
             if ($origin === 'web') {
-                $planCredits = $data['items'][0]['price']['custom_data']['credits_per_month'];
+                $planCredits = $data['items'][0]['price']['custom_data']['drops_included'];
                 $billingCycleStart = $data['billing_period']['starts_at'] ?? null;
                 $billingCycleStart = Carbon::parse($billingCycleStart)->toDateTimeString();
                     if ($billingCycleStart && $subscription->last_credits_added_at == $billingCycleStart) {
@@ -222,8 +222,8 @@ class WebhookController extends BaseController
                     'subscription_id' => $subscription->id ?? null,
                     'user_id'         => $user->id ?? null,
                 ]);
-                $currentCredits = $data['items'][1]['price']['custom_data']['credits_per_month'];
-                $newCredits = $data['items'][0]['price']['custom_data']['credits_per_month'];
+                $currentCredits = $data['items'][1]['price']['custom_data']['drops_included'];
+                $newCredits = $data['items'][0]['price']['custom_data']['drops_included'];
                 $creditDiff = $newCredits - $currentCredits;
 
                  \Log::info('Webhook: Credit comparison', [
@@ -245,8 +245,6 @@ class WebhookController extends BaseController
                 ]);
             }
         }
-
-       
     }
 
     protected function handleTransaction(array $data)
