@@ -15,7 +15,7 @@ class SubscriptionController extends BaseController
 {
     public function showAllProducts()
     {
-        $plans = Plan::where('status', 1)->paginate(15);
+        $plans = Plan::where('status', 1)->orderBy('unit_price_amount', 'asc')->paginate(15);
 
         return $this->successResponse(
             $plans, 'All Plans Fetched Successfully');

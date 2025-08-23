@@ -12,6 +12,7 @@ use Laravel\Nova\Fields\Boolean;
 use Laravel\Nova\Fields\Code;
 use Laravel\Nova\Fields\DateTime;
 use App\Nova\Actions\SyncPlan;
+use App\Nova\Actions\CreatePlanOnPaddle;
 use Laravel\Nova\Fields\KeyValue;
 use Laravel\Nova\Http\Requests\NovaRequest;
 
@@ -51,7 +52,8 @@ class Plan extends Resource
             ID::make()->sortable(),
 
             Text::make('Paddle Product Id')->sortable()->filterable()->hideFromIndex()->hideWhenCreating()->readonly(),
-            Text::make('Paddle Product Id')->showOnCreating()->hideWhenUpdating()->hideFromDetail()->rules('required', 'string')->required(),
+            Text::make('Paddle Product Id')->showOnCreating()->hideWhenUpdating()->hideFromDetail()->rules('nullable', 'string')
+                    ->help('Enter the Paddle Product ID if you want to create the plan directly from here.'),
             Text::make('Paddle Product Name')->readonly()->hideWhenCreating(),
             Textarea::make('Paddle Product Description')->readonly()->hideWhenCreating(),
             Text::make('Product Status')->hideFromIndex()->readonly()->hideWhenCreating(),
@@ -88,7 +90,15 @@ class Plan extends Resource
             Code::make('Features')->json()->rules('json')->hideFromIndex()->hideWhenCreating()
                     ->help('Custom Data Response values saved in this column'),
 
-            KeyValue::make('Features')->rules('json')->showOnCreating()->hideWhenUpdating()->hideFromDetail(),
+            KeyValue::make('Features')->rules('json')->showOnCreating()->hideWhenUpdating()->hideFromDetail()
+                ->help('Use underscores (_) and hyphens (-) instead of spaces for keys. Values can be true, false, or any integer/numeric value. Example: {"drop_included": 60, "ai_generated_product_pages": true}'),
+
+            Boolean::make('Publish on Paddle')->showOnCreating()->hideFromDetail()->hideWhenUpdating()->hideFromIndex()
+                ->help('If you check this, it will first create a plan on Paddle, then save it into the database. Otherwise, it will only save it into the database.')
+                ->resolveUsing(fn ($value, $model) => null)
+                ->fillUsing(function ($request, $model, $attribute, $requestAttribute) {
+                    $model->temp_publish_on_paddle = $request->$requestAttribute;
+                }),
 
             Boolean::make('Status')->rules('nullable')->hideWhenCreating()->filterable()
                 ->help('If checked, this plan will be visible on the frontend and users can subscribe via Paddle. If unchecked, the plan will be hidden from the frontend and marked as archived in Paddle.'),
@@ -136,7 +146,8 @@ class Plan extends Resource
     public function actions(NovaRequest $request): array
     {
         return [
-             new SyncPlan,
+            new CreatePlanOnPaddle,
+            new SyncPlan,
         ];
     }
 }
