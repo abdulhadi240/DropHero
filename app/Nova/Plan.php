@@ -51,9 +51,9 @@ class Plan extends Resource
         return [
             ID::make()->sortable(),
 
-            Text::make('Paddle Product Id')->sortable()->filterable()->hideFromIndex()->hideWhenCreating()->readonly(),
-            Text::make('Paddle Product Id')->showOnCreating()->hideWhenUpdating()->hideFromDetail()->rules('nullable', 'string')
-                    ->help('Enter the Paddle Product ID if you want to create the plan directly from here.'),
+            Text::make('Paddle Product Id')->sortable()->filterable()->hideFromIndex()->hideWhenUpdating()->hideWhenCreating()->readonly(),
+            Text::make('Paddle Product Id')->showOnCreating()->showOnUpdating()->hideFromDetail()->rules('nullable', 'string')
+                    ->help('Enter the Paddle Product ID if you want to create the plan on paddle.'),
             Text::make('Paddle Product Name')->readonly()->hideWhenCreating(),
             Textarea::make('Paddle Product Description')->readonly()->hideWhenCreating(),
             Text::make('Product Status')->hideFromIndex()->readonly()->hideWhenCreating(),
