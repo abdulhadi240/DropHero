@@ -20,6 +20,13 @@ class CreatePlanOnPaddle extends Action
 
     public $name = 'Create Plan on Paddle';
 
+    public function __construct()
+    {
+        $this->confirmText('A plan with this name or ID may already exist. Do you want to proceed?')
+             ->confirmButtonText('Yes, Create')
+             ->cancelButtonText('Cancel');
+    }
+
     /**
      * Perform the action on the given models.
      *
@@ -27,14 +34,23 @@ class CreatePlanOnPaddle extends Action
      */
     public function handle(ActionFields $fields, Collection $models)
     {
+        $apiKey = config('paddle.api_key');
+
         foreach ($models as $plan) {
             // Check if Paddle Product ID is missing
             if (empty($plan->paddle_product_id)) {
                 return Action::danger("Paddle Product ID is required to create '{$plan->name}' on Paddle.");
             }
-            // Skip if plan already has paddle_id
-            if ($plan->plan_id) {
-                return Action::danger("Plan '{$plan->name}' already exists on Paddle.");
+
+            $productResponse = Http::withToken($apiKey)
+            ->get("https://sandbox-api.paddle.com/products/{$plan->paddle_product_id}", [
+                'include' => 'prices',
+            ]);
+
+            $productData = $productResponse->json('data');
+
+            if (!$productResponse->successful() || empty($productData['id'])) {
+                return Action::danger("Product ID '{$plan->paddle_product_id}' for '{$plan->name}' is not available in your Paddle account.");
             }
 
             try {
