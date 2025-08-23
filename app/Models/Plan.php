@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Support\Facades\Http;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Validation\ValidationException;
 
 class Plan extends Model
 {
@@ -23,6 +24,8 @@ class Plan extends Model
         'features','status',
         'paddle_created_at','paddle_updated_at',
     ];
+
+    public $temp_publish_on_paddle = false;
 
     protected $casts = [
         'unit_price_overrides' => 'array',
@@ -72,102 +75,138 @@ class Plan extends Model
     protected static function booted()
     {
         static::creating(function ($model) {
-            $apiKey = config('paddle.api_key');
+            if (!empty($model->temp_publish_on_paddle)) {
 
-            $payload = [
-                'product_id'    => $model->paddle_product_id,
-                'name'          => $model->name,
-                'description'   => $model->description,
-                'unit_price'    => [
-                    'amount'        => (string) round($model->unit_price_amount * 100),
-                    'currency_code' => $model->unit_price_currency ?? 'USD',
-                ],
-                'custom_data'   => $model->features,
-                'quantity'      => [
-                    'minimum' => (int) $model->quantity_minimum,
-                    'maximum' => (int) $model->quantity_maximum,
-                ],
-            ];
-
-            // Only include billing_cycle if not empty
-            if (!empty($model->billing_frequency) && !empty($model->billing_interval)) {
-                $payload['billing_cycle'] = [
-                    'frequency' => (int) $model->billing_frequency,
-                    'interval'  => (string) $model->billing_interval,
-                ];
-            }
-
-            $response = Http::withToken($apiKey)
-                ->post('https://sandbox-api.paddle.com/prices', $payload);
-
-            \Log::info('Paddle Plan Create Response', [
-                'status'   => $response->status(),
-                'body'     => $response->body(),
-                'payload'  => $payload,
-            ]);
-
-            $data = $response->json('data');
-
-            if (!$response->successful() || empty($data['id'])) {
-                throw new \Exception('Failed to create plan on Paddle. Cannot save locally.');
-            }
-
-            $rawCustomData = $data['custom_data'] ?? [];
-            $formattedFeatures = [];
-            $order = 1;
-
-            foreach ($rawCustomData as $key => $val) {
-                $isNumeric = is_numeric($val);
-                $isBoolean = in_array(strtolower($val), ['true', 'false'], true);
-
-                // Determine final value type
-                if ($isBoolean) {
-                    $value = strtolower($val) === 'true';
-                    $type = 'boolean';
-                } elseif ($isNumeric) {
-                    $value = (int) $val;
-                    $type = 'numeric';
-                } else {
-                    $value = $val;
-                    $type = 'string';
+                if (empty($model->paddle_product_id)) {
+                    throw ValidationException::withMessages([
+                        'paddle_product_id' => 'Paddle Product ID is required to create a plan on Paddle.',
+                    ]);
                 }
+                $paddleData = $model->createPlanOnPaddle();
+                $model->populateFromPaddleData($paddleData);
+            }
+        });
 
-                $formattedFeatures[$key] = [
-                    'label' => ucwords(str_replace('_', ' ', $key)),
-                    'order' => $order++,
-                    'type'  => $type,
-                    'value' => $value,
-                ];
+    }
+
+    public function getPlanPayload(): array
+    {
+        $payload = [
+            'product_id'  => $this->paddle_product_id,
+            'name'        => $this->name,
+            'description' => $this->description,
+            'unit_price'  => [
+                'amount'        => (string) round($this->unit_price_amount * 100),
+                'currency_code' => $this->unit_price_currency ?? 'USD',
+            ],
+            'custom_data' => $this->features,
+            'quantity'    => [
+                'minimum' => (int) $this->quantity_minimum,
+                'maximum' => (int) $this->quantity_maximum,
+            ],
+        ];
+
+        if (!empty($this->billing_frequency) && !empty($this->billing_interval)) {
+            $payload['billing_cycle'] = [
+                'frequency' => (int) $this->billing_frequency,
+                'interval'  => (string) $this->billing_interval,
+            ];
+        }
+
+        return $payload;
+    }
+
+    public function createPlanOnPaddle(): array
+    {
+        $apiKey = config('paddle.api_key');
+        $payload = $this->getPlanPayload();
+
+        $response = Http::withToken($apiKey)
+            ->post('https://sandbox-api.paddle.com/prices', $payload);
+
+        \Log::info('Paddle Plan Create Response', [
+            'status'  => $response->status(),
+            'body'    => $response->body(),
+            'payload' => $payload,
+        ]);
+
+        $data = $response->json('data');
+
+        if (!$response->successful() || empty($data['id'])) {
+            throw new \Exception('Failed to create plan on Paddle.');
+        }
+
+        return $data;
+    }
+
+    public function getPaddleProduct(string $productId): array
+    {
+        $apiKey = config('paddle.api_key');
+
+        $response = Http::withToken($apiKey)
+            ->get("https://sandbox-api.paddle.com/products/{$productId}");
+
+        return $response->json('data') ?? [];
+    }
+
+    public function formatFeatures(array $rawCustomData): array
+    {
+        $formatted = [];
+        $order = 1;
+
+        foreach ($rawCustomData as $key => $val) {
+            $isNumeric = is_numeric($val);
+            $isBoolean = in_array(strtolower($val), ['true', 'false'], true);
+
+            if ($isBoolean) {
+                $value = strtolower($val) === 'true';
+                $type = 'boolean';
+            } elseif ($isNumeric) {
+                $value = (int) $val;
+                $type = 'numeric';
+            } else {
+                $value = $val;
+                $type = 'string';
             }
 
-            $productResponse = Http::withToken($apiKey)
-            ->get("https://sandbox-api.paddle.com/products/{$data['product_id']}");
+            $formatted[$key] = [
+                'label' => ucwords(str_replace('_', ' ', $key)),
+                'order' => $order++,
+                'type'  => $type,
+                'value' => $value,
+            ];
+        }
 
-            $productData = $productResponse->json('data');
-
-            $model->paddle_product_id = $data['product_id'];
-            $model->paddle_product_name =  $productData['name'];
-            $model->paddle_product_description = $productData['description'] ?? null;
-            $model->product_status =  $productData['status'] ?? 'active';
-            $model->plan_id = $data['id'];
-            $model->name = $data['name'];
-            $model->description = $data['description'];
-            $model->type = $data['type'];
-            $model->billing_interval = $data['billing_cycle']['interval'] ?? null;
-            $model->billing_frequency = $data['billing_cycle']['frequency'] ?? null;
-            $model->trial_interval = $data['trial_period']['interval'] ?? null;
-            $model->trial_frequency = $data['trial_period']['frequency'] ?? null;
-            $model->trial_requires_payment_method = $data['trial_period']['requires_payment_method'] ?? false;
-            $model->tax_mode = $data['tax_mode'];
-            $model->unit_price_amount = isset($data['unit_price']['amount']) ? ($data['unit_price']['amount'] / 100) : 0;
-            $model->unit_price_currency = $data['unit_price']['currency_code'];
-            $model->unit_price_overrides = $data['unit_price_overrides'] ?? null;
-            $model->status = $data['status'] === 'active' ? true : false;
-            $model->quantity_minimum = $data['quantity']['minimum'] ?? null;
-            $model->quantity_maximum = $data['quantity']['maximum'] ?? null;
-            $model->features = $formattedFeatures;
-            $model->paddle_created_at = isset($data['created_at']) ? Carbon::parse($data['created_at']) : null;
-            $model->paddle_updated_at = isset($data['updated_at']) ? Carbon::parse($data['updated_at']) : null;
-        });
+        return $formatted;
     }
+
+    public function populateFromPaddleData(array $data): void
+    {
+        $productData = $this->getPaddleProduct($data['product_id']);
+
+        $this->paddle_product_id = $data['product_id'];
+        $this->paddle_product_name = $productData['name'];
+        $this->paddle_product_description = $productData['description'] ?? null;
+        $this->product_status = $productData['status'] ?? 'active';
+        $this->plan_id = $data['id'];
+        $this->name = $data['name'];
+        $this->description = $data['description'];
+        $this->type = $data['type'];
+        $this->billing_interval = $data['billing_cycle']['interval'] ?? null;
+        $this->billing_frequency = $data['billing_cycle']['frequency'] ?? null;
+        $this->trial_interval = $data['trial_period']['interval'] ?? null;
+        $this->trial_frequency = $data['trial_period']['frequency'] ?? null;
+        $this->trial_requires_payment_method = $data['trial_period']['requires_payment_method'] ?? false;
+        $this->tax_mode = $data['tax_mode'];
+        $this->unit_price_amount = isset($data['unit_price']['amount']) ? ($data['unit_price']['amount'] / 100) : 0;
+        $this->unit_price_currency = $data['unit_price']['currency_code'];
+        $this->unit_price_overrides = $data['unit_price_overrides'] ?? null;
+        $this->status = $data['status'] === 'active';
+        $this->quantity_minimum = $data['quantity']['minimum'] ?? null;
+        $this->quantity_maximum = $data['quantity']['maximum'] ?? null;
+        $this->features = $this->formatFeatures($data['custom_data'] ?? []);
+        $this->paddle_created_at = isset($data['created_at']) ? Carbon::parse($data['created_at']) : null;
+        $this->paddle_updated_at = isset($data['updated_at']) ? Carbon::parse($data['updated_at']) : null;
+    }
+
 }
