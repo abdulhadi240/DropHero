@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Carbon\Carbon;
 use Laravel\Paddle\Cashier;
+use Laravel\Paddle\Customer;
 
 class SubscriptionController extends BaseController
 {
@@ -39,32 +40,67 @@ class SubscriptionController extends BaseController
         $user = auth()->user();
         $request->validate([
             'plan_id' => 'required|exists:plans,plan_id',
-            'redirect_to' => 'required|url'
         ]);
 
         $activeSubscription = $user->subscriptions()->where('status', 'active')->first();
 
-        if ($activeSubscription) {
-            return $this->errorResponse('You already have an active subscription. You cannot subscribe to another plan.', 403);
-        }
+        // if ($activeSubscription) {
+        //     return $this->errorResponse('You already have an active subscription. You cannot subscribe to another plan.', 403);
+        // }
 
-        $recentSubscription = $user->subscriptions()
-            ->whereNotNull('next_billed_at')->orderByDesc('created_at')->first();
+        // $recentSubscription = $user->subscriptions()
+        //     ->whereNotNull('next_billed_at')->orderByDesc('created_at')->first();
 
-        if ($recentSubscription && Carbon::parse($recentSubscription->next_billed_at)->isFuture()) {
-            return $this->errorResponse(
-               'You cannot create a new subscription until your current billing cycle ends on ' 
-                . Carbon::parse($recentSubscription->next_billed_at)->format('F j, Y g:i A'),
-                403
-            );
-        }
+        // if ($recentSubscription && Carbon::parse($recentSubscription->next_billed_at)->isFuture()) {
+        //     return $this->errorResponse(
+        //        'You cannot create a new subscription until your current billing cycle ends on ' 
+        //         . Carbon::parse($recentSubscription->next_billed_at)->format('F j, Y g:i A'),
+        //         403
+        //     );
+        // }
         
-        $plan = Plan::where('plan_id', $request->plan_id)->first();
-        //   dd(config('paddle.api_key'));
-        $checkout = $request->user()->checkout($plan->name)
-            ->returnTo($request->redirect_to);
+        $customer = $user->customer;
 
-        return view('billing', ['checkout' => $checkout]);
+        if(!$customer){
+            $customer = $user->createAsCustomer();
+        }
+
+        $customerId = $user->customer['paddle_id'];
+
+        $apiKey = config('paddle.api_key');
+
+        $payload = [
+            'items' => [
+                [
+                    'quantity' => 1,
+                    'price_id' => 'pri_01k2h5tkpdzhdzd9h0x9nhss4k',
+                ],
+            ],
+            'customer_id' => $customerId,
+            // 'currency_code' => 'USD',
+        ];
+
+        $response = Http::withToken($apiKey)
+            ->post('https://sandbox-api.paddle.com/transactions', $payload);
+
+        if ($response->failed()) {
+            return response()->json([
+                'success' => false,
+                'error' => $response->json()
+            ], 400);
+        }
+
+        $transactionId = $response->json('data.id');
+
+        $checkoutBaseUrl = config('paddle.checkout_url');
+
+        $checkoutUrl = $checkoutBaseUrl . '?transaction_id=' . $transactionId;
+
+        return response()->json([
+            'success' => true,
+            'checkout_url' => $checkoutUrl,
+        ]);
+
     }
 
     public function update(Request $request)
@@ -190,4 +226,56 @@ class SubscriptionController extends BaseController
        return $subscription->redirectToUpdatePaymentMethod();
     }
 
+    public function createCustomer(Request $request)
+    {
+        $user = $request->user();
+        
+        $customer = $user->customer;
+
+
+        if(!$customer){
+            $customer = $user->createAsCustomer();
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $customer,
+        ]);
+    }
+
+    public function createTransaction(Request $request)
+    {
+        $user = $request->user();
+  
+        $customerId = $user->customer['paddle_id'];
+
+        // Paddle API Key (store in .env)
+        $apiKey = config('paddle.api_key');
+
+        $payload = [
+            'items' => [
+                [
+                    'quantity' => 1,
+                    'price_id' => 'pri_01k2h5tkpdzhdzd9h0x9nhss4k',
+                ],
+            ],
+            'customer_id' => $customerId,
+            'currency_code' => 'USD',
+        ];
+
+        $response = Http::withToken($apiKey)
+            ->post('https://sandbox-api.paddle.com/transactions', $payload);
+
+        if ($response->failed()) {
+            return response()->json([
+                'success' => false,
+                'error' => $response->json()
+            ], 400);
+        }
+
+        return response()->json([
+            'success' => true,
+            'transaction' => $response->json()
+        ]);
+    }
 }

@@ -10,7 +10,7 @@ class Subscription extends PaddleSubscription
 {
     use SoftDeletes;
     
-    protected $fillable = ['billable_type', 'billable_id ', 'type', 'paddle_id ', 'status', 'trial_ends_at', 'paused_at', 'ends_at',
+    protected $fillable = ['billable_type', 'billable_id', 'type', 'paddle_id', 'status', 'trial_ends_at', 'paused_at', 'ends_at',
         'next_billed_at', 'last_credits_added_at'];
 
     protected $casts = [

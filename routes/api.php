@@ -98,6 +98,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/update/payment-method', [SubscriptionController::class, 'updatePaymentMethod'])->name('update.payment');
         Route::get('/{subscription}', [SubscriptionController::class, 'show']);
         Route::delete('/{subscription}', [SubscriptionController::class, 'cancel']);
+        // Route::post('/create-customer', [SubscriptionController::class, 'createCustomer'])->name('create.customer');
+        // Route::post('/create-transaction', [SubscriptionController::class, 'createTransaction'])->name('create.transaction');
     });
 });
 
