@@ -226,56 +226,56 @@ class SubscriptionController extends BaseController
        return $subscription->redirectToUpdatePaymentMethod();
     }
 
-    public function createCustomer(Request $request)
-    {
-        $user = $request->user();
+    // public function createCustomer(Request $request)
+    // {
+    //     $user = $request->user();
         
-        $customer = $user->customer;
+    //     $customer = $user->customer;
 
 
-        if(!$customer){
-            $customer = $user->createAsCustomer();
-        }
+    //     if(!$customer){
+    //         $customer = $user->createAsCustomer();
+    //     }
 
-        return response()->json([
-            'success' => true,
-            'data' => $customer,
-        ]);
-    }
+    //     return response()->json([
+    //         'success' => true,
+    //         'data' => $customer,
+    //     ]);
+    // }
 
-    public function createTransaction(Request $request)
-    {
-        $user = $request->user();
+    // public function createTransaction(Request $request)
+    // {
+    //     $user = $request->user();
   
-        $customerId = $user->customer['paddle_id'];
+    //     $customerId = $user->customer['paddle_id'];
 
-        // Paddle API Key (store in .env)
-        $apiKey = config('paddle.api_key');
+    //     // Paddle API Key (store in .env)
+    //     $apiKey = config('paddle.api_key');
 
-        $payload = [
-            'items' => [
-                [
-                    'quantity' => 1,
-                    'price_id' => 'pri_01k2h5tkpdzhdzd9h0x9nhss4k',
-                ],
-            ],
-            'customer_id' => $customerId,
-            'currency_code' => 'USD',
-        ];
+    //     $payload = [
+    //         'items' => [
+    //             [
+    //                 'quantity' => 1,
+    //                 'price_id' => 'pri_01k2h5tkpdzhdzd9h0x9nhss4k',
+    //             ],
+    //         ],
+    //         'customer_id' => $customerId,
+    //         'currency_code' => 'USD',
+    //     ];
 
-        $response = Http::withToken($apiKey)
-            ->post('https://sandbox-api.paddle.com/transactions', $payload);
+    //     $response = Http::withToken($apiKey)
+    //         ->post('https://sandbox-api.paddle.com/transactions', $payload);
 
-        if ($response->failed()) {
-            return response()->json([
-                'success' => false,
-                'error' => $response->json()
-            ], 400);
-        }
+    //     if ($response->failed()) {
+    //         return response()->json([
+    //             'success' => false,
+    //             'error' => $response->json()
+    //         ], 400);
+    //     }
 
-        return response()->json([
-            'success' => true,
-            'transaction' => $response->json()
-        ]);
-    }
+    //     return response()->json([
+    //         'success' => true,
+    //         'transaction' => $response->json()
+    //     ]);
+    // }
 }
