@@ -106,4 +106,5 @@ Route::middleware('auth:sanctum')->group(function () {
 Route::prefix('webhooks')->group(function () {
     Route::post('/paddle', [WebhookController::class, 'handlePaddleWebhook']);
     Route::post('/n8n', [WebhookController::class, 'handleN8NWebhook']);
+    Route::post('/shopify', [WebhookController::class, 'handleShopifyWebhook']);
 });
