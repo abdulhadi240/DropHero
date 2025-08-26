@@ -27,7 +27,7 @@ class SubscriptionController extends BaseController
         $user = auth()->user();
         // $subscriptions = $user->subscriptions; for fetching all subscriptions
 
-        $subscriptions = $user->subscriptions()
+        $subscriptions = $user->subscriptions()->with('items.plan')
             ->where('status', 'active') ->orderBy('created_at', 'desc')  ->paginate(10);
 
         return $this->successResponse([

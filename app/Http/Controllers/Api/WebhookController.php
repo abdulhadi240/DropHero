@@ -324,4 +324,9 @@ class WebhookController extends BaseController
         return response()->json(['status' => 'success'], 200);
     }
 
+    public function handleShopifyWebhook(Request $request)
+    {
+
+    }
+
 }
