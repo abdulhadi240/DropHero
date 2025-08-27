@@ -44,21 +44,21 @@ class SubscriptionController extends BaseController
 
         $activeSubscription = $user->subscriptions()->where('status', 'active')->first();
 
-        // if ($activeSubscription) {
-        //     return $this->errorResponse('You already have an active subscription. You cannot subscribe to another plan.', 403);
-        // }
+        if ($activeSubscription) {
+            return $this->errorResponse('You already have an active subscription. You cannot subscribe to another plan.', 403);
+        }
 
-        // $recentSubscription = $user->subscriptions()
-        //     ->whereNotNull('next_billed_at')->orderByDesc('created_at')->first();
+        $recentSubscription = $user->subscriptions()
+            ->whereNotNull('next_billed_at')->orderByDesc('created_at')->first();
 
-        // if ($recentSubscription && Carbon::parse($recentSubscription->next_billed_at)->isFuture()) {
-        //     return $this->errorResponse(
-        //        'You cannot create a new subscription until your current billing cycle ends on ' 
-        //         . Carbon::parse($recentSubscription->next_billed_at)->format('F j, Y g:i A'),
-        //         403
-        //     );
-        // }
-        
+        if ($recentSubscription && Carbon::parse($recentSubscription->next_billed_at)->isFuture()) {
+            return $this->errorResponse(
+               'You cannot create a new subscription until your current billing cycle ends on ' 
+                . Carbon::parse($recentSubscription->next_billed_at)->format('F j, Y g:i A'),
+                403
+            );
+        }
+
         $customer = $user->customer;
 
         if(!$customer){
@@ -68,20 +68,23 @@ class SubscriptionController extends BaseController
         $customerId = $user->customer['paddle_id'];
 
         $apiKey = config('paddle.api_key');
-
+        // $plan = Plan::where('plan_id', $request->plan_id)->first();
+        // dd($plan->plan_id);
         $payload = [
             'items' => [
                 [
                     'quantity' => 1,
-                    'price_id' => 'pri_01k2h5tkpdzhdzd9h0x9nhss4k',
+                    'price_id' => $request->plan_id,
                 ],
             ],
             'customer_id' => $customerId,
             // 'currency_code' => 'USD',
         ];
 
+        // \Log::info('Paddle Checkout Payload', ['payload' => $payload]);
+
         $response = Http::withToken($apiKey)
-            ->post('https://sandbox-api.paddle.com/transactions', $payload);
+            ->post(config('paddle.base_url').'/transactions', $payload);
 
         if ($response->failed()) {
             return response()->json([
@@ -163,8 +166,7 @@ class SubscriptionController extends BaseController
 
         if ($newPlan->unit_price_amount >= $currentPlan->unit_price_amount) {
             return $this->errorResponse(
-                'You can only downgrade to a lower-priced plan.', 
-                422
+                'You can only downgrade to a lower-priced plan.', 422
             );
         }
 
@@ -264,7 +266,7 @@ class SubscriptionController extends BaseController
     //     ];
 
     //     $response = Http::withToken($apiKey)
-    //         ->post('https://sandbox-api.paddle.com/transactions', $payload);
+    //         ->post(config('paddle.base_url').'/transactions', $payload);
 
     //     if ($response->failed()) {
     //         return response()->json([

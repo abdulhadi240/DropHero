@@ -33,7 +33,7 @@ Route::prefix('auth')->group(function () {
     Route::get('/facebook/callback', [AuthController::class, 'handleFacebookCallback']);
     Route::get('/facebook/ads', [AuthController::class, 'redirectToFacebookAds'])->middleware('auth:sanctum');
     Route::get('/facebook/ads/callback', [AuthController::class, 'handleFacebookAdsCallback'])->name('meta.ads.callback');
-    Route::get('/shopify', [AuthController::class, 'redirectToShopify'])->middleware('auth:sanctum');
+    Route::get('/shopify', [AuthController::class, 'redirectToShopify'])->middleware('auth:sanctum')->name('shopify.redirect');
     Route::get('/shopify/callback', [AuthController::class, 'handleShopifyCallback'])->name('api.shopify.callback');
     Route::delete('/connection/{connection_id}', [AuthController::class, 'destroyConnection'])->middleware('auth:sanctum');
 });
@@ -106,5 +106,7 @@ Route::middleware('auth:sanctum')->group(function () {
 Route::prefix('webhooks')->group(function () {
     Route::post('/paddle', [WebhookController::class, 'handlePaddleWebhook']);
     Route::post('/n8n', [WebhookController::class, 'handleN8NWebhook']);
-    Route::post('/shopify', [WebhookController::class, 'handleShopifyWebhook']);
+    Route::post('/shopify/data_request', [WebhookController::class, 'handleShopifyWebhook']);
+    Route::post('/shopify/customers/redact', [WebhookController::class, 'handleShopifyWebhookCustomer']);
+    Route::post('/shopify/shop/redact', [WebhookController::class, 'handleShopifyWebhookShop']);
 });

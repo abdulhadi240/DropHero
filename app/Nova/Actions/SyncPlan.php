@@ -80,7 +80,7 @@ class SyncPlan extends Action
             $response = Http::withHeaders([
                 'Authorization' => 'Bearer ' . $apiKey,
                 'Accept' => 'application/json',
-            ])->patch("https://sandbox-api.paddle.com/prices/{$plan->plan_id}", $payload);
+            ])->patch(config('paddle.base_url')."/prices/{$plan->plan_id}", $payload);
 
             if (!$response->successful()) {
                 \Log::error('Failed to sync plan', [
