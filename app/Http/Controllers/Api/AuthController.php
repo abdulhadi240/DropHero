@@ -591,11 +591,10 @@ class AuthController extends BaseController
         }
         $clientId = config('services.shopify.key');
         $scopes = 'read_products,write_products,read_orders';
-        // $redirectUri = route('api.shopify.callback');
         $redirectUri = config('services.shopify.redirect_uri');
         $statePayload = base64_encode(json_encode([
             'user_id' => $user->id,
-            'token' => hash_hmac('sha256', $user->id, config('app.key')),
+            'token' => hash_hmac('sha256', $user->id, config('services.shopify.secret')),
             'redirect_to' => trim($request->redirect_to),
         ]));
 
@@ -640,7 +639,7 @@ class AuthController extends BaseController
         $userId = $stateData['user_id'] ?? null;
         $token = $stateData['token'] ?? null;
 
-         if (!$userId || !hash_equals(hash_hmac('sha256', $userId, config('app.key')), $token)) {
+         if (!$userId || !hash_equals(hash_hmac('sha256', $userId, config('services.shopify.secret')), $token)) {
             return response()->json(['error' => 'Invalid or tampered state token'], 403);
         }
 
@@ -689,6 +688,7 @@ class AuthController extends BaseController
             'success'  => true,
             'provider' => 'shopify',
             'message'  => 'Shop Connected Successfully!',
+            'shop' => $shop,
         ];
 
         // Build the full redirect URL

@@ -43,7 +43,7 @@ class CreatePlanOnPaddle extends Action
             }
 
             $productResponse = Http::withToken($apiKey)
-            ->get("https://sandbox-api.paddle.com/products/{$plan->paddle_product_id}", [
+            ->get(config('services.paddle.base_url')."/products/{$plan->paddle_product_id}", [
                 'include' => 'prices',
             ]);
 

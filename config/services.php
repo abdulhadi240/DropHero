@@ -39,6 +39,8 @@ return [
         'key'    => env('SHOPIFY_CLIENT_ID'),
         'secret' => env('SHOPIFY_CLIENT_SECRET'),
         'redirect_uri' => env('SHOPIFY_REDIRECT_URI'),
+        'webhook_secret' => env('SHOPIFY_WEBHOOK_SECRET'),
+        'base_url' => env('PADDLE_BASE_URL'),
     ],
 
     'google' => [

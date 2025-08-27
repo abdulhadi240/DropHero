@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Workflow;
 use App\Models\User;
 use App\Models\WebhookLog;
+use App\Models\OauthConnection;
 use Laravel\Paddle\Customer;
 // use Laravel\Paddle\Transaction;
 // use Laravel\Paddle\Subscription;
@@ -326,7 +327,69 @@ class WebhookController extends BaseController
 
     public function handleShopifyWebhook(Request $request)
     {
+        $shop = $request->header('X-Shopify-Shop-Domain');
+        $topic = $request->header('X-Shopify-Topic');
+        $hmacHeader = $request->header('X-Shopify-Hmac-Sha256');
+        $payload = $request->getContent();
+        $prettyPayload = json_decode($payload, true);
+        // Verify HMAC
+        $calculatedHmac = base64_encode(hash_hmac('sha256', $payload, config('services.shopify.secret'), true));
+        if (!hash_equals($hmacHeader, $calculatedHmac)) {
+            return response('Invalid HMAC', 401);
+        }
+        // \Log::info('Shopify Webhook Debug', [
+        //     'payload' => $payload,
+        //     'payload_preety'      => $prettyPayload,
+        //     'hmac_header'      => $hmacHeader,
+        //     'calculated_hmac'  => $calculatedHmac,
+        // ]);
 
+        $oauthConnection = OauthConnection::where('provider', 'shopify')
+            ->where('provider_id', $shop)->first();
+
+        if ($oauthConnection && $oauthConnection->user) {
+            $oauthConnection->user->webhookLogs()->create([
+                'provider' => 'shopify',
+                'url'      => $request->fullUrl(),
+                'payload'  => $prettyPayload,
+            ]);
+        } else {
+            // fallback if no user found, save anonymously
+            WebhookLog::create([
+                'provider' => 'shopify',
+                'url'      => $request->fullUrl(),
+                'payload'  => $prettyPayload,
+            ]);
+        }
+        \Log::info("Shopify webhook received: {$topic}", ['shop' => $shop, 'payload' => $prettyPayload]);   
+
+        return response('Webhook received', 200);
+    }
+
+    
+    public function handleShopifyWebhookCustomer(Request $request)
+    {
+       if (!$this->verifyHmac($request)) {
+            return response('Unauthorized', 401);
+        }
+        // Handle data request logic
+        return response('OK', 200);
+    }
+
+    public function handleShopifyWebhookShop(Request $request)
+    {
+       if (!$this->verifyHmac($request)) {
+            return response('Unauthorized', 401);
+        }
+        // Handle data request logic
+        return response('OK', 200);
+    }
+
+    private function verifyHmac($request)
+    {
+        $hmacHeader = $request->header('X-Shopify-Hmac-Sha256');
+        $calculated = base64_encode(hash_hmac('sha256', $request->getContent(), config('services.shopify.secret'), true));
+        return hash_equals($hmacHeader, $calculated);
     }
 
 }
