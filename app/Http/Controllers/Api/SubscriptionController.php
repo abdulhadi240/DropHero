@@ -84,7 +84,7 @@ class SubscriptionController extends BaseController
         // \Log::info('Paddle Checkout Payload', ['payload' => $payload]);
 
         $response = Http::withToken($apiKey)
-            ->post(config('services.paddle.base_url').'/transactions', $payload);
+            ->post(config('paddle.base_url').'/transactions', $payload);
 
         if ($response->failed()) {
             return response()->json([
@@ -266,7 +266,7 @@ class SubscriptionController extends BaseController
     //     ];
 
     //     $response = Http::withToken($apiKey)
-    //         ->post(config('services.paddle.base_url').'/transactions', $payload);
+    //         ->post(config('paddle.base_url').'/transactions', $payload);
 
     //     if ($response->failed()) {
     //         return response()->json([

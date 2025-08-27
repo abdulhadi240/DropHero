@@ -122,7 +122,7 @@ class Plan extends Model
         $payload = $this->getPlanPayload();
 
         $response = Http::withToken($apiKey)
-            ->post(config('services.paddle.base_url').'/prices', $payload);
+            ->post(config('paddle.base_url').'/prices', $payload);
 
         \Log::info('Paddle Plan Create Response', [
             'status'  => $response->status(),
@@ -144,7 +144,7 @@ class Plan extends Model
         $apiKey = config('paddle.api_key');
 
         $response = Http::withToken($apiKey)
-            ->get(config('services.paddle.base_url')."/products/{$productId}");
+            ->get(config('paddle.base_url')."/products/{$productId}");
 
         return $response->json('data') ?? [];
     }

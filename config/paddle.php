@@ -35,5 +35,5 @@ return [
     'seller_id'=> env('PADDLE_SELLER_ID'),
 
     'checkout_url' => env('PADDLE_CHECKOUT_URL'),
-
+    'base_url' => env('PADDLE_BASE_URL'),
 ];
