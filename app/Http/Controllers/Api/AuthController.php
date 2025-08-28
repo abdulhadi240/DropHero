@@ -35,7 +35,7 @@ class AuthController extends BaseController
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
                 'role' => 'user',
-                'credits' => 5, // Default credits
+                'credits' => 0, // Default credits
             ]);
 
             $token = $user->createToken('auth_token')->plainTextToken;
@@ -278,7 +278,7 @@ class AuthController extends BaseController
                     'email' => $email,
                     'email_verified_at' => now(),
                     'role' => 'user',
-                    'credits' => 5, // Default credits
+                    'credits' => 0, // Default credits
                 ]);
                 $user->assignRole('User');
                 Auth::login($user);
@@ -387,7 +387,7 @@ class AuthController extends BaseController
                             'email' => $email,
                             'email_verified_at' => now(),
                             'role' => 'user',
-                            'credits' => 5, // Default credits
+                            'credits' => 0, // Default credits
                         ]);
                         $user->assignRole('User');
                         Auth::login($user);
@@ -415,7 +415,7 @@ class AuthController extends BaseController
                         'email' => null,
                         'email_verified_at' => null,
                         'role' => 'user',
-                        'credits' => 5, // Default credits
+                        'credits' => 0, // Default credits
                     ]);
                     $user->assignRole('User');
                     Auth::login($user);
