@@ -148,6 +148,9 @@ class WebhookController extends BaseController
         }
 
         //Step 7 - Subscription Activated
+        if ($payload['event_type'] === 'subscription.activated') {
+            $this->handleSubscription($payload['data']);
+        }
 
         //Step 8 - Subscription Created
         if ($payload['event_type'] === 'subscription.created') {
@@ -172,9 +175,10 @@ class WebhookController extends BaseController
         }
 
         // When Subscription Updated
-        if ($payload['event_type'] === 'subscription.updated' || $payload['event_type'] === 'subscription.activated') {
+        if ($payload['event_type'] === 'subscription.updated'){ 
             $this->handleSubscription($payload['data']);
         }
+
         return response()->json([
             'success' => true,
             'message' => 'Paddle webhook processed successfully',

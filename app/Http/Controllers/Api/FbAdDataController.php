@@ -25,6 +25,12 @@ class FbAdDataController extends BaseController
     {
         try {
             $user = auth()->user();
+
+            if (!$user->hasCredits(1)) {
+                return $this->validationErrorResponse([
+                    'insufficient_credits' => true,
+                ], 'You do not have enough credits. Content generation will not proceed.');
+            }
             
             // Validate user can create workflow
             if (!$this->canUserCreateWorkflow($user)) {
@@ -70,7 +76,7 @@ class FbAdDataController extends BaseController
             ]);
 
             // Deduct credits
-            // $user->deductCredits(1);
+            $user->deductCredits(1);
 
             DB::commit();
 

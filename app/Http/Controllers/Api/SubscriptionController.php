@@ -146,6 +146,93 @@ class SubscriptionController extends BaseController
         }
     }
 
+    public function previewUpgrade(Request $request)
+    {
+        $user = auth()->user();
+
+        $request->validate([
+            'plan_id' => 'required|exists:plans,plan_id',
+        ]);
+
+        $activeSubscription = $user->subscriptions()->where('status', 'active')->first();
+        if (! $activeSubscription) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'No active subscription found.'
+            ], 404);
+        }
+
+        $oldPriceId = $activeSubscription->item['price_id'] ?? null;
+        $oldPlan = Plan::where('plan_id', $oldPriceId)->first();
+        $newPlan = Plan::where('plan_id', $request->plan_id)->first();
+        
+        if (! $newPlan) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Plan not found.'
+            ], 404);
+        }
+
+        $apiKey  = config('paddle.api_key');
+        $baseUrl = config('paddle.base_url');
+
+        $response = Http::withHeaders([
+            'Authorization'   => "Bearer {$apiKey}",
+            'Content-Type'    => 'application/json'
+        ])->patch("{$baseUrl}/subscriptions/{$activeSubscription->paddle_id}/preview", [
+            "proration_billing_mode" => "prorated_immediately",
+            'items' => [
+                // [
+                //     'price_id' => $activeSubscription->item->price_id,
+                //     'quantity' => 1
+                // ],
+                [
+                    'price_id' => $newPlan->plan_id,
+                    'quantity' => 1
+                ]
+            ]
+        ]);
+
+        if ($response->failed()) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Failed to fetch preview from Paddle.',
+                'details' => $response->json()
+            ], 500);
+        }
+
+        $preview = $response->json('data');
+        // Extract immediate transaction details
+        $immediate = $preview['immediate_transaction']['details'] ?? null;
+
+        if (!$immediate) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'No immediate transaction details found.',
+            ], 500);
+        }
+        $lineItems = $immediate['line_items'] ?? [];
+
+        $prorated = $lineItems[0]['proration']['rate']*100;
+        $oldProratedPrice  = ($oldPlan->unit_price_amount/100)*$prorated;
+        $newPlanPrice =  $newPlan->unit_price_amount;
+        // return response()->json([
+        //     'status' => 'success',
+        //     'preview' => $preview,
+        // ], 200);
+
+        return response()->json([
+            'status' => 'success',
+            'preview' => [
+                'prorated_rate'     => $prorated ?? null,
+                'current_plan_price' => $oldPlan->unit_price_amount,
+                'current_plan_prorated_price' => $oldProratedPrice,
+                'next_plan_price' =>$newPlanPrice, 
+                'final_price' => $newPlanPrice-$oldProratedPrice,
+            ]
+        ], 200);
+    }
+
     public function downgradePlan(Request $request)
     {
         $user = auth()->user();
@@ -225,7 +312,29 @@ class SubscriptionController extends BaseController
             ], 404);
         }
 
-       return $subscription->redirectToUpdatePaymentMethod();
+        $apiKey = config('paddle.api_key');
+        $baseUrl = config('paddle.base_url');
+    
+        $response = Http::withHeaders([
+            'Authorization' => "Bearer {$apiKey}"
+        ])->get("{$baseUrl}/subscriptions/{$subscription->paddle_id}");
+        // return $subscription->redirectToUpdatePaymentMethod();
+
+        if ($response->failed()) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Unable to fetch subscription details from Paddle.',
+                'details' => $response->json(),
+            ], 500);
+        }
+
+        $data = $response->json();
+        $redirectUrl = $data['data']['management_urls']['update_payment_method'] ?? null;
+
+        return response()->json([
+            'status' => 'success',
+            'redirect_url' => $redirectUrl,
+        ], 200);
     }
 
     // public function createCustomer(Request $request)
