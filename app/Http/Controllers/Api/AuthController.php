@@ -6,6 +6,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Models\UserDrop;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -21,6 +22,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Storage;
 use Session;
+use Carbon\Carbon;
 
 class AuthController extends BaseController
 {
@@ -35,9 +37,20 @@ class AuthController extends BaseController
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
                 'role' => 'user',
-                'credits' => 0, // Default credits
+                'credits' => 5, // Default credits
+                'drop_expiry_date' => Carbon::now()->addDays(90),
             ]);
-
+            $user->assignRole('User');
+             // Record initial credits in UserDrop table
+            UserDrop::create([
+                'user_id' => $user->id,
+                'transaction_id' => null,
+                'transaction_type' => 'credit',
+                'amount' => 5,
+                'drops_balance' => 5,
+                'remark' => 'Free Credits'
+            ]);
+            
             $token = $user->createToken('auth_token')->plainTextToken;
 
             return $this->createdResponse([
@@ -278,9 +291,19 @@ class AuthController extends BaseController
                     'email' => $email,
                     'email_verified_at' => now(),
                     'role' => 'user',
-                    'credits' => 0, // Default credits
+                    'credits' => 5, // Default credits
+                    'drop_expiry_date' => Carbon::now()->addDays(90),
                 ]);
                 $user->assignRole('User');
+                // Record initial credits in UserDrop table
+                UserDrop::create([
+                    'user_id' => $user->id,
+                    'transaction_id' => null,
+                    'transaction_type' => 'credit',
+                    'amount' => 5,
+                    'drops_balance' => 5,
+                    'remark' => 'Free Credits'
+                ]);
                 Auth::login($user);
 
                 // Save OAuth connection
@@ -387,9 +410,19 @@ class AuthController extends BaseController
                             'email' => $email,
                             'email_verified_at' => now(),
                             'role' => 'user',
-                            'credits' => 0, // Default credits
+                            'credits' => 5, // Default credits
+                            'drop_expiry_date' => Carbon::now()->addDays(90),
                         ]);
                         $user->assignRole('User');
+                        // Record initial credits in UserDrop table
+                        UserDrop::create([
+                            'user_id' => $user->id,
+                            'transaction_id' => null,
+                            'transaction_type' => 'credit',
+                            'amount' => 5,
+                            'drops_balance' => 5,
+                            'remark' => 'Free Credits'
+                        ]);
                         Auth::login($user);
 
                         $oauth = OauthConnection::create([
@@ -415,9 +448,19 @@ class AuthController extends BaseController
                         'email' => null,
                         'email_verified_at' => null,
                         'role' => 'user',
-                        'credits' => 0, // Default credits
+                        'credits' => 5, // Default credits
+                        'drop_expiry_date' => Carbon::now()->addDays(90),
                     ]);
                     $user->assignRole('User');
+                    // Record initial credits in UserDrop table
+                    UserDrop::create([
+                        'user_id' => $user->id,
+                        'transaction_id' => null,
+                        'transaction_type' => 'credit',
+                        'amount' => 5,
+                        'drops_balance' => 5,
+                        'remark' => 'Free Credits'
+                    ]);
                     Auth::login($user);
 
                     $oauth = OauthConnection::create([

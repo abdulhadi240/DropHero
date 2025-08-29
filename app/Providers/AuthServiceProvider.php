@@ -29,6 +29,8 @@ use App\Models\Transaction;
 use App\Policies\TransactionPolicy;
 use App\Models\ContactUs;
 use App\Policies\ContactUsPolicy;
+use App\Models\UserDrop;
+use App\Policies\UserDropPolicy;
 
 class AuthServiceProvider extends ServiceProvider
 {
@@ -49,6 +51,7 @@ class AuthServiceProvider extends ServiceProvider
         SubscriptionItem::class => SubscriptionItemPolicy::class,
         Transaction::class => TransactionPolicy::class,
         ContactUs::class => ContactUsPolicy::class,
+        UserDrop::class => UserDropPolicy::class,
     ];
 
     public function register(): void

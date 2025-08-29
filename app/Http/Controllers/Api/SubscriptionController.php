@@ -29,9 +29,11 @@ class SubscriptionController extends BaseController
 
         $subscriptions = $user->subscriptions()->with('items.plan')
             ->where('status', 'active') ->orderBy('created_at', 'desc')  ->paginate(10);
+        $oneTimePurchase = $user->plan;
 
         return $this->successResponse([
-            'subscriptions' => $subscriptions
+            'subscriptions' => $subscriptions,
+            'one_time_purchase' => $oneTimePurchase
         ]);
     }
 
@@ -41,6 +43,12 @@ class SubscriptionController extends BaseController
         $request->validate([
             'plan_id' => 'required|exists:plans,plan_id',
         ]);
+
+        $plan = Plan::where('plan_id', $request->plan_id)->first();
+
+        if ($plan && $plan->name === 'Free Trial') {
+            return $this->errorResponse('This plan is not available for subscription. Please choose a different plan!!', 403);
+        }
 
         $activeSubscription = $user->subscriptions()->where('status', 'active')->first();
 
@@ -113,12 +121,15 @@ class SubscriptionController extends BaseController
             'plan_id' => 'required|exists:plans,plan_id',
             'upgrade_option' => 'required|in:immediate,next_cycle',
         ]);
+        $newPlan = Plan::where('plan_id', $request->plan_id)->first();
+        if ($newPlan && $newPlan->name === 'Free Trial') {
+            return $this->errorResponse('This plan is not available for subscription. Please choose a different plan!!', 403);
+        }
 
         $activeSubscription = $user->subscriptions()->where('status', 'active')->first();
-
         $currentItem = $activeSubscription->items()->first(); // Eloquent relationship
         $currentPlan = Plan::where('plan_id', $currentItem->price_id)->firstOrFail();
-        $newPlan = Plan::where('plan_id', $request->plan_id)->first();
+        
 
         if ($newPlan->unit_price_amount <= $currentPlan->unit_price_amount) {
             return $this->errorResponse(
@@ -241,6 +252,11 @@ class SubscriptionController extends BaseController
             'plan_id' => 'required|exists:plans,plan_id',
         ]);
 
+        $newPlan = Plan::where('plan_id', $request->plan_id)->firstOrFail();
+        if ($newPlan && $newPlan->name === 'Free Trial') {
+            return $this->errorResponse('This plan is not available for subscription. Please choose a different plan!!', 403);
+        }
+        
         $activeSubscription = $user->subscriptions()->where('status', 'active')->first();
 
         if (! $activeSubscription) {
@@ -249,7 +265,7 @@ class SubscriptionController extends BaseController
 
         $currentItem = $activeSubscription->items()->first(); 
         $currentPlan = Plan::where('plan_id', $currentItem->price_id)->firstOrFail();
-        $newPlan = Plan::where('plan_id', $request->plan_id)->firstOrFail();
+        
 
         if ($newPlan->unit_price_amount >= $currentPlan->unit_price_amount) {
             return $this->errorResponse(
