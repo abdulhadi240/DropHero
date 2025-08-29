@@ -170,12 +170,17 @@ class WebhookController extends BaseController
         //Step 13 - Payment Method Saved
 
         //When Payment Failed (status will remain ready)
-        if ($payload['event_type'] === 'transaction.payment_failed') {
+        if ($payload['event_type'] === 'transaction.payment_failed' || $payload['event_type'] === 'transaction.past_due') {
             $this->handleTransaction($payload['data']);
         }
 
         // When Subscription Updated
         if ($payload['event_type'] === 'subscription.updated'){ 
+            $this->handleSubscription($payload['data']);
+        }
+
+        // When Subscription Past Due
+        if ($payload['event_type'] === 'subscription.past_due'){ 
             $this->handleSubscription($payload['data']);
         }
 
@@ -208,7 +213,7 @@ class WebhookController extends BaseController
         if (($data['status'] === 'paid' || $data['status'] === 'completed') && $paymentCaptured) {
             $origin = $data['origin'] ?? null;
             // Initial subscription purchase
-            if ($origin === 'web') {
+            if ($origin === 'web' || $origin === 'api') {
                 $planCredits = $data['items'][0]['price']['custom_data']['drops_included'];
                 $billingCycleStart = $data['billing_period']['starts_at'] ?? null;
                 $billingCycleStart = Carbon::parse($billingCycleStart)->toDateTimeString();
@@ -217,6 +222,9 @@ class WebhookController extends BaseController
                     }
         
                 $user->increment('credits', $planCredits);
+                \Log::info('Webhook: Credit on creation', [
+                    'plancredits' => $planCredits,
+                ]);
                 $subscription->update(['last_credits_added_at' => $billingCycleStart]);
             }
 

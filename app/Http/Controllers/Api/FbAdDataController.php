@@ -26,10 +26,18 @@ class FbAdDataController extends BaseController
         try {
             $user = auth()->user();
 
+            $subscription = $user->subscriptions()->latest()->first();
+            $allowedStatuses = ['active', 'trialing'];
+                if (!$subscription || !in_array($subscription->status, $allowedStatuses)) {
+                    return $this->validationErrorResponse([
+                        'subscription_inactive' => true,
+                    ], 'Your subscription is not active. Ad Creation & Content generation is disabled.');
+            }
+
             if (!$user->hasCredits(1)) {
                 return $this->validationErrorResponse([
                     'insufficient_credits' => true,
-                ], 'You do not have enough credits. Content generation will not proceed.');
+                ], 'You do not have enough credits. Ad Creation & Content generation will not proceed.');
             }
             
             // Validate user can create workflow
