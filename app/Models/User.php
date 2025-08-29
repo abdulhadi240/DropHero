@@ -29,7 +29,7 @@ class User extends Authenticatable
         'role',
         'image',
         'credits',
-        'trial_used',
+        'one_time_plan','drop_expiry_date',
         'last_login_at',
         'default_language',
         'auto_publish_shopify',
@@ -55,9 +55,9 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
         'last_login_at' => 'datetime',
-        'trial_used' => 'boolean',
         'auto_publish_shopify' => 'boolean',
         'auto_publish_meta' => 'boolean',
+        'drop_expiry_date' => 'datetime',
     ];
 
     /**
@@ -224,5 +224,15 @@ class User extends Authenticatable
     public function subscriptionModel(): string
     {
         return Subscription::class;
+    }
+
+    public function drops()
+    {
+        return $this->hasMany(UserDrop::class, 'user_id');
+    }
+
+    public function plan()
+    {
+        return $this->belongsTo(Plan::class, 'one_time_plan');
     }
 }

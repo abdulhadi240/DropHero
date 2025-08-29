@@ -36,7 +36,7 @@ class ContactUs extends Resource
 
     public static function label()
     {
-        return 'Contact Us Messages'; // Change this to whatever you want
+        return 'Contact Us'; 
     }
 
     /**

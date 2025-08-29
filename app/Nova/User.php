@@ -12,6 +12,8 @@ use Laravel\Nova\Fields\Number;
 use Laravel\Nova\Fields\Boolean;
 use Laravel\Nova\Fields\DateTime;
 use Laravel\Nova\Fields\HasMany;
+use Laravel\Nova\Fields\BelongsTo;
+use Laravel\Nova\Tabs\Tab;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Vyuldashev\NovaPermission\RoleBooleanGroup;
 
@@ -69,14 +71,23 @@ class User extends Resource
                 ->creationRules($this->passwordRules())
                 ->updateRules($this->optionalPasswordRules()),
 
-            Boolean::make('Trial Used')->sortable()->nullable(),
+            // Boolean::make('Trial Used')->sortable()->nullable(),
 
             Number::make('Credits')->nullable(),
 
+            BelongsTo::make('One Time Plan','plan', Plan::class)->nullable(),
+
+            DateTime::make('Drop Expiry Date')->nullable()->sortable()->hideFromIndex(),
+
             DateTime::make('Last Login At')->nullable()->sortable()->hideFromIndex(),
 
-            HasMany::make('OAuth Connections', 'oauthConnections', OauthConnection::class),
             RoleBooleanGroup::make('Roles'),
+
+            Tab::group(fields: [
+                HasMany::make('OAuth Connections', 'oauthConnections', OauthConnection::class),
+                HasMany::make('User Drops', 'drops', UserDrop::class),
+            ]),
+            
         ];
     }
 

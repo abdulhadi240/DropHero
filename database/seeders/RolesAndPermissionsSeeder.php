@@ -23,7 +23,7 @@ class RolesAndPermissionsSeeder extends Seeder
          $permissions = [
             'viewNova',
             'viewMain',
-            'manage-user',
+            'manage-user','manage-user-drop',
             'manage-oauth-connection',
             'manage-role',
             'manage-permission',

@@ -5,6 +5,8 @@ use App\Http\Controllers\Api\BaseController;
 use Illuminate\Http\Request;
 use App\Models\Workflow;
 use App\Models\User;
+use App\Models\UserDrop;
+use App\Models\Plan;
 use App\Models\WebhookLog;
 use App\Models\OauthConnection;
 use Laravel\Paddle\Customer;
@@ -162,7 +164,15 @@ class WebhookController extends BaseController
         //Step 10 - Transaction Completed
         if ($payload['event_type'] === 'transaction.completed') {
             $this->handleTransaction($payload['data']);
-            $this->handleCredits($payload['data']);
+
+            if (!empty($payload['data']['subscription_id'])) {
+                // Subscription purchase → used existing credits method
+                $this->handleCredits($payload['data']);
+            } else {
+                // One-time purchase → used separate method
+                $this->handleOneTimeCredits($payload['data']);
+            }
+
         }
 
         //Step 11 - Transaction Updated : 4 time
@@ -207,7 +217,7 @@ class WebhookController extends BaseController
                 'paddle_id' => $subscription->paddle_id,
                 'plan' => optional($subscription->item->plan)->name,
             ]);
-}
+        }
         $paymentCaptured = isset($data['payments'][0]['status']) && $data['payments'][0]['status'] === 'captured';
 
         if (($data['status'] === 'paid' || $data['status'] === 'completed') && $paymentCaptured) {
@@ -220,8 +230,23 @@ class WebhookController extends BaseController
                     if ($billingCycleStart && $subscription->last_credits_added_at == $billingCycleStart) {
                         return; // credits already added for this billing cycle
                     }
-        
+                $transaction = Transaction::where('paddle_id', $data['id'])->first();    
+                UserDrop::create([
+                    'user_id' => $user->id,
+                    'transaction_id' => $transaction->id,
+                    'transaction_type' => 'credit',
+                    'amount' => $planCredits,
+                    'drops_balance' => $user->credits + $planCredits,
+                    'remark' => "Purchased - " . $data['items'][0]['price']['name'],
+                ]);
+
                 $user->increment('credits', $planCredits);
+                
+                $user->update([
+                    'one_time_plan' => null,
+                    'drop_expiry_date' => Carbon::now()->addDays(90),
+                ]);
+
                 \Log::info('Webhook: Credit on creation', [
                     'plancredits' => $planCredits,
                 ]);
@@ -244,6 +269,15 @@ class WebhookController extends BaseController
                     'newCredits'     => $newCredits,
                     'creditDiff'     => $creditDiff,
                 ]);
+                $transaction = Transaction::where('paddle_id', $data['id'])->first();
+                UserDrop::create([
+                    'user_id' => $user->id,
+                    'transaction_id' => $transaction->id,
+                    'transaction_type' => 'credit',
+                    'amount' => $creditDiff,
+                    'drops_balance' => $user->credits + $creditDiff,
+                    'remark' => "Upgraded To - " . $data['items'][0]['price']['name'],
+                ]);
 
                 if ($creditDiff > 0) {
                     $user->increment('credits', $creditDiff);
@@ -252,13 +286,60 @@ class WebhookController extends BaseController
                         'last_credits_added_at' => now(),
                     ]);
                 }
-                 \Log::info('Webhook: Credits incremented', [
+
+                $user->update([
+                    'one_time_plan' => null,
+                    'drop_expiry_date' => Carbon::now()->addDays(90),
+                ]);
+
+                \Log::info('Webhook: Credits incremented', [
                     'addedCredits'    => $creditDiff,
                     'newTotalCredits' => $user->credits,
                 ]);
             }
         }
     }
+
+    protected function handleOneTimeCredits(array $data)
+    {
+        $user = User::whereHas('customer', function ($q) use ($data) {
+            $q->where('paddle_id', $data['customer_id']);
+        })->first();
+
+        if (!$user) {
+            \Log::warning("User not found for Paddle customer", ['customer_id' => $data['customer_id']]);
+            return;
+        }
+
+        $paymentCaptured = isset($data['payments'][0]['status']) && $data['payments'][0]['status'] === 'captured';
+
+        if (!(($data['status'] === 'paid' || $data['status'] === 'completed') && $paymentCaptured)) {
+            return; // Payment not fully completed
+        }
+
+        $credits = $data['items'][0]['price']['custom_data']['drops_included'] ?? 0;
+        $transaction = Transaction::where('paddle_id', $data['id'])->first();
+
+        if ($credits > 0) {
+            UserDrop::create([
+                'user_id' => $user->id,
+                'transaction_id' => $transaction->id,
+                'transaction_type' => 'credit',
+                'amount' => $credits,
+                'drops_balance' => $user->credits + $credits,
+                'remark' => "Purchased - " . $data['items'][0]['price']['name'],
+            ]);
+
+            $user->increment('credits', $credits);
+
+        }
+        $plan = Plan::where('plan_id', $data['items'][0]['price']['id'])->first();
+        $user->update([
+            'one_time_plan' => $plan->id,
+            'drop_expiry_date' => Carbon::now()->addDays(90),
+        ]);
+    }
+
 
     protected function handleTransaction(array $data)
     {

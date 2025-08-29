@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Nova\FbAdData;
 use App\Nova\OauthConnection;
 use App\Nova\User;
+use App\Nova\UserDrop;
 use App\Nova\Workflow;
 use App\Nova\WebhookLog;
 use App\Models\User as UserModel;
@@ -49,6 +50,7 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
 
                 MenuSection::make('User Management', [
                     MenuItem::resource(User::class),
+                    MenuItem::resource(UserDrop::class),
                     MenuItem::resource(OauthConnection::class),
                     MenuItem::resource(Role::class),
                     MenuItem::resource(Permission::class),

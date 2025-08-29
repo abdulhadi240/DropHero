@@ -7,6 +7,7 @@ use App\Http\Requests\FbAdData\StoreFbAdDataRequest;
 use App\Models\FbAdData;
 use App\Models\Workflow;
 use App\Models\User;
+use App\Models\UserDrop;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -26,12 +27,10 @@ class FbAdDataController extends BaseController
         try {
             $user = auth()->user();
 
-            $subscription = $user->subscriptions()->latest()->first();
-            $allowedStatuses = ['active', 'trialing'];
-                if (!$subscription || !in_array($subscription->status, $allowedStatuses)) {
-                    return $this->validationErrorResponse([
-                        'subscription_inactive' => true,
-                    ], 'Your subscription is not active. Ad Creation & Content generation is disabled.');
+            if (!$user->drop_expiry_date || now()->greaterThan($user->drop_expiry_date)) {
+                return $this->validationErrorResponse([
+                    'drop_expired' => true,
+                ], 'Your drops have expired. Please purchase a subscription to continue.');
             }
 
             if (!$user->hasCredits(1)) {
@@ -81,6 +80,15 @@ class FbAdDataController extends BaseController
                 'advertiser_name' => $request->advertiser_name,
                 'source_url' => $request->source_url,
                 'scraped_data' => $request->scraped_data,
+            ]);
+
+            UserDrop::create([
+                'user_id' => $user->id,
+                'transaction_id' => null,
+                'transaction_type' => 'debit',
+                'amount' => 1,
+                'drops_balance' => $user->credits - 1,
+                'remark' => "Deducted For - " . $fbAdData->headline,
             ]);
 
             // Deduct credits
