@@ -22,6 +22,11 @@ class FbAdData extends Resource
      */
     public static $model = \App\Models\FbAdData::class;
 
+    public static function label()
+    {
+        return 'Imported Fb Ads Data'; 
+    }
+
     /**
      * The single value that should be used to represent the resource when being displayed.
      *

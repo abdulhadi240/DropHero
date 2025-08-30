@@ -86,6 +86,7 @@ class User extends Resource
             Tab::group(fields: [
                 HasMany::make('OAuth Connections', 'oauthConnections', OauthConnection::class),
                 HasMany::make('User Drops', 'drops', UserDrop::class),
+                HasMany::make('Subscriptions', 'subscriptions', Subscription::class),
             ]),
             
         ];

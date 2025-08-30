@@ -20,8 +20,8 @@ class GeneralTaskController extends BaseController
         ]);
 
         $contact = ContactUs::create([
-            'first_name' => Str::ucfirst($validated['first_name']),
-            'last_name'  => Str::ucfirst($validated['last_name']),
+            'first_name' => Str::title($validated['first_name']),
+            'last_name'  => Str::title($validated['last_name']),
             'email'      => $validated['email'],
             'subject'    => $validated['subject'],
             'message'    => trim($validated['message']),

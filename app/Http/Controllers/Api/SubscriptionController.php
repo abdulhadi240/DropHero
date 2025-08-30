@@ -122,11 +122,24 @@ class SubscriptionController extends BaseController
             'upgrade_option' => 'required|in:immediate,next_cycle',
         ]);
         $newPlan = Plan::where('plan_id', $request->plan_id)->first();
+
         if ($newPlan && $newPlan->name === 'Free Trial') {
             return $this->errorResponse('This plan is not available for subscription. Please choose a different plan!!', 403);
         }
 
         $activeSubscription = $user->subscriptions()->where('status', 'active')->first();
+
+        if (!$activeSubscription) {
+            return $this->errorResponse('No active subscription found.', 404);
+        }
+
+        if (!empty($activeSubscription->ends_at) && empty($activeSubscription->next_billed_at)) {
+            return $this->errorResponse(
+                'You cannot upgrade or subscribe new plan until your current billing cycle ends',
+                422
+            );
+        }
+
         $currentItem = $activeSubscription->items()->first(); // Eloquent relationship
         $currentPlan = Plan::where('plan_id', $currentItem->price_id)->firstOrFail();
         
@@ -261,6 +274,13 @@ class SubscriptionController extends BaseController
 
         if (! $activeSubscription) {
             return $this->errorResponse('No active subscription found.', 404);
+        }
+
+        if (!empty($activeSubscription->ends_at) && empty($activeSubscription->next_billed_at)) {
+            return $this->errorResponse(
+                'You cannot downgrade or subscribe new plan until your current billing cycle ends',
+                422
+            );
         }
 
         $currentItem = $activeSubscription->items()->first(); 

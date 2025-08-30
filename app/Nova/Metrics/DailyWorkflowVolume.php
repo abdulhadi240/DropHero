@@ -12,7 +12,9 @@ class DailyWorkflowVolume extends Trend
 
     public function calculate(NovaRequest $request)
     {
-        return $this->countByDays($request, Workflow::class);
+        // return $this->countByDays($request, Workflow::class);
+        return $this->countByDays($request, Workflow::class)
+            ->showLatestValue();
     }
 
     public function ranges()
