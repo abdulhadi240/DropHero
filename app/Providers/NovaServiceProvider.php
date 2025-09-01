@@ -59,7 +59,6 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                 MenuSection::make('Workflow Mgmt', [
                     MenuItem::resource(FbAdData::class),
                     MenuItem::resource(Workflow::class),
-                    MenuItem::resource(WebhookLog::class),
                 ])->icon('cog')->collapsable(),
 
                 MenuSection::make('Plans & Payments', [
@@ -70,6 +69,7 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                 ])->icon('banknotes')->collapsable(),
 
                 MenuSection::make('Miscellaneous', [
+                    MenuItem::resource(WebhookLog::class),
                     MenuItem::resource(ContactUs::class),
                 ])->icon('squares-2x2')->collapsable(),
 

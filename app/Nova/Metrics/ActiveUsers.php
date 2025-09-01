@@ -14,7 +14,7 @@ class ActiveUsers extends Value
     public function calculate(NovaRequest $request)
     {
         $query = User::query();
-        
+        $now = Carbon::now();
         // Apply time range filtering based on last_login_at
         if ($request->range === 'TODAY') {
             $query->whereDate('last_login_at', Carbon::today());

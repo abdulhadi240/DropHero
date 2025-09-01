@@ -2,14 +2,22 @@
 
 namespace App\Nova\Dashboards;
 
-use App\Nova\Metrics\WorkflowSuccessRate;
+use App\Nova\Metrics\WorkflowBreakdown;
 use App\Nova\Metrics\DailyWorkflowVolume;
+use App\Nova\Metrics\SubscriptionBreakdown;
+use App\Nova\Metrics\DailySubscriptionVolume;
+use App\Nova\Metrics\UsersBreakdown;
+use App\Nova\Metrics\DailyUsersVolume;
+use App\Nova\Metrics\CustomerMessages;
+
+use App\Nova\Metrics\WorkflowSuccessRate;
 use App\Nova\Metrics\ActiveUsers;
 use App\Nova\Metrics\AdDataCollectionRate;
 use App\Nova\Metrics\WorkflowStatusDistribution;
 use App\Nova\Metrics\OAuthConnectionStats;
 use App\Nova\Metrics\AverageWorkflowDuration;
 use App\Nova\Metrics\WorkflowDebugInfo;
+
 use Laravel\Nova\Dashboards\Main as Dashboard;
 
 class Main extends Dashboard
@@ -22,17 +30,16 @@ class Main extends Dashboard
     public function cards(): array
     {
         return [
-            (new WorkflowSuccessRate)->width('1/3'),
-            (new ActiveUsers)->width('1/3'),
-            (new AverageWorkflowDuration)->width('1/3'),
-            
+            (new WorkflowBreakdown)->width('1/2')->height('1/2'),
             (new DailyWorkflowVolume)->width('1/2'),
-            (new AdDataCollectionRate)->width('1/2'),
-            
-            (new WorkflowStatusDistribution)->width('1/2'),
-            (new OAuthConnectionStats)->width('1/2'),
-            
-            (new WorkflowDebugInfo)->width('full'),
+           
+            (new SubscriptionBreakdown)->width('1/2'),
+            (new DailySubscriptionVolume)->width('1/2'),
+
+            (new UsersBreakdown)->width('1/2'),
+            (new DailyUsersVolume)->width('1/2'),
+
+            (new CustomerMessages)->width('full'),
         ];
     }
 }
