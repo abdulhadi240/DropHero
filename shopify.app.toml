@@ -1,0 +1,10 @@
+[webhooks]
+api_version = "2025-07"
+
+[[webhooks.subscriptions]]
+compliance_topics = [
+  "shopify",
+  "shopify/customers/redact",
+  "shopify/shop/redact"
+]
+uri = "https://api.drophero.app/api/webhooks"

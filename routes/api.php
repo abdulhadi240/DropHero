@@ -12,14 +12,15 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use App\Http\Middleware\VerifyShopifySession;
 
 // Authentication Routes
 Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
-    Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
-    Route::get('/me', [AuthController::class, 'me'])->middleware('auth:sanctum');
-    Route::post('/refresh', [AuthController::class, 'refresh'])->middleware('auth:sanctum');
+    Route::post('/logout', [AuthController::class, 'logout'])->middleware(['auth:sanctum', VerifyShopifySession::class]);
+    Route::get('/me', [AuthController::class, 'me'])->middleware(['auth:sanctum', VerifyShopifySession::class]);
+    Route::post('/refresh', [AuthController::class, 'refresh'])->middleware(['auth:sanctum', VerifyShopifySession::class]);
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
     Route::get('/redirect-to/reset-password',[AuthController::class, 'redirectToFrontend'])->name('password.reset');
     Route::post('/reset-password', [AuthController::class, 'resetPassword']);
@@ -42,7 +43,7 @@ Route::get('/all-plans', [SubscriptionController::class, 'showAllProducts']);
 Route::post('/contact-us', [GeneralTaskController::class, 'storeMessage']);
 
 // Protected Routes
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', VerifyShopifySession::class])->group(function () {
     // User Routes
     Route::get('/user', function (Request $request) {
         return response()->json([
@@ -107,7 +108,7 @@ Route::middleware('auth:sanctum')->group(function () {
 Route::prefix('webhooks')->group(function () {
     Route::post('/paddle', [WebhookController::class, 'handlePaddleWebhook']);
     Route::post('/n8n', [WebhookController::class, 'handleN8NWebhook']);
-    Route::post('/shopify/data_request', [WebhookController::class, 'handleShopifyWebhook']);
+    Route::post('/shopify', [WebhookController::class, 'handleShopifyWebhook']);
     Route::post('/shopify/customers/redact', [WebhookController::class, 'handleShopifyWebhookCustomer']);
     Route::post('/shopify/shop/redact', [WebhookController::class, 'handleShopifyWebhookShop']);
 });
