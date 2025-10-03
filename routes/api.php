@@ -18,9 +18,9 @@ use App\Http\Middleware\VerifyShopifySession;
 Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
-    Route::post('/logout', [AuthController::class, 'logout'])->middleware(['auth:sanctum', VerifyShopifySession::class]);
-    Route::get('/me', [AuthController::class, 'me'])->middleware(['auth:sanctum', VerifyShopifySession::class]);
-    Route::post('/refresh', [AuthController::class, 'refresh'])->middleware(['auth:sanctum', VerifyShopifySession::class]);
+    Route::post('/logout', [AuthController::class, 'logout'])->middleware(['auth:sanctum']);
+    Route::get('/me', [AuthController::class, 'me'])->middleware(['auth:sanctum']);
+    Route::post('/refresh', [AuthController::class, 'refresh'])->middleware(['auth:sanctum']);
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
     Route::get('/redirect-to/reset-password',[AuthController::class, 'redirectToFrontend'])->name('password.reset');
     Route::post('/reset-password', [AuthController::class, 'resetPassword']);
@@ -43,7 +43,7 @@ Route::get('/all-plans', [SubscriptionController::class, 'showAllProducts']);
 Route::post('/contact-us', [GeneralTaskController::class, 'storeMessage']);
 
 // Protected Routes
-Route::middleware(['auth:sanctum', VerifyShopifySession::class])->group(function () {
+Route::middleware(['auth:sanctum'])->group(function () {
     // User Routes
     Route::get('/user', function (Request $request) {
         return response()->json([
@@ -67,7 +67,7 @@ Route::middleware(['auth:sanctum', VerifyShopifySession::class])->group(function
         Route::get('/', [FbAdDataController::class, 'index']);
         Route::get('/workflow/{workflowId}', [FbAdDataController::class, 'getByWorkflow']);
         Route::get('/stats', [FbAdDataController::class, 'stats']);
-        Route::post('/workflow/{workflowId}/publish', [FbAdDataController::class, 'publishToPlatforms']);
+        Route::post('/workflow/{workflowId}/publish', [FbAdDataController::class, 'publishToPlatforms'])->middleware([VerifyShopifySession::class]);
     });
 
     // Workflow Routes
