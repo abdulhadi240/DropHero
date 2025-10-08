@@ -53,7 +53,7 @@ class SanctumAndShopifyAuth
                 \Log::info('decoded shopify response', ['response' => $decoded]);
                 $decodedDest = preg_replace('#^https?://#', '', $decoded->dest);
                 // Find the user via oauth_connections
-                $connection = OauthConnection::where('provider', 'shopify')->where('metadata->shopify_user_id->id', $decoded->sub)
+                $connection = OauthConnection::where('provider', 'shopify')->where('metadata->shopify_user->id', $decoded->sub)
                     ->where('provider_id',  $decodedDest)->first();
 
                 if (!$connection) {

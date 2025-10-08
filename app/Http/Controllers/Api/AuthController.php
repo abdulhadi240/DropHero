@@ -701,7 +701,7 @@ class AuthController extends BaseController
         if (!$response->ok()) {
             return response()->json(['error' => 'Failed to get access token'], 500);
         }
-        \Log::info('response shopify', ['response' => $response]);
+        // \Log::info('response shopify', ['response' => $response]);
         $accessToken = $response['access_token'];
         $scopes = $response['scope'];
         $shopifyUser = $response['associated_user'] ?? null; 
@@ -721,7 +721,7 @@ class AuthController extends BaseController
                 'metadata' => [
                     'scopes' => $scopes,
                     'shop_domain' => $shop,
-                    'shopify_user_id' => $shopifyUser
+                    'shopify_user' => $shopifyUser
                 ],
             ]
         );
