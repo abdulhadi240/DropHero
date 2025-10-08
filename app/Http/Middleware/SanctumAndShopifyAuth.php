@@ -49,9 +49,11 @@ class SanctumAndShopifyAuth
                 if (isset($decoded->exp) && $decoded->exp < time()) {
                     return response()->json(['error' => 'Shopify session token expired'], 401);
                 }
+
+                \Log::info('decoded shopify response', ['response' => $decoded]);
                 $decodedDest = preg_replace('#^https?://#', '', $decoded->dest);
                 // Find the user via oauth_connections
-                $connection = OauthConnection::where('provider', 'shopify')
+                $connection = OauthConnection::where('provider', 'shopify')->where('metadata->shopify_user->id', $decoded->sub)
                     ->where('provider_id',  $decodedDest)->first();
 
                 if (!$connection) {
