@@ -10,6 +10,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.2",
+        "firebase/php-jwt": "^6.11",
         "kiritokatklian/nova-permission": "^5.1",
         "laravel/cashier-paddle": "^2.6",
         "laravel/framework": "^12.0",
@@ -17,6 +18,7 @@
         "laravel/sanctum": "^4.0",
         "laravel/socialite": "^5.21",
         "laravel/tinker": "^2.10.1",
+        "shopify/shopify-api": "^5.11",
         "spatie/laravel-permission": "^6.21"
     },
     "require-dev": {

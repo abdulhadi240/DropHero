@@ -17,9 +17,9 @@ use Illuminate\Validation\ValidationException;
 Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
-    Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
-    Route::get('/me', [AuthController::class, 'me'])->middleware('auth:sanctum');
-    Route::post('/refresh', [AuthController::class, 'refresh'])->middleware('auth:sanctum');
+    Route::post('/logout', [AuthController::class, 'logout'])->middleware(['sanctum.shopify.auth']);
+    Route::get('/me', [AuthController::class, 'me'])->middleware(['sanctum.shopify.auth']);
+    Route::post('/refresh', [AuthController::class, 'refresh'])->middleware(['sanctum.shopify.auth']);
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
     Route::get('/redirect-to/reset-password',[AuthController::class, 'redirectToFrontend'])->name('password.reset');
     Route::post('/reset-password', [AuthController::class, 'resetPassword']);
@@ -35,14 +35,14 @@ Route::prefix('auth')->group(function () {
     Route::get('/facebook/ads/callback', [AuthController::class, 'handleFacebookAdsCallback'])->name('meta.ads.callback');
     Route::get('/shopify', [AuthController::class, 'redirectToShopify'])->middleware('auth:sanctum')->name('shopify.redirect');
     Route::get('/shopify/callback', [AuthController::class, 'handleShopifyCallback'])->name('api.shopify.callback');
-    Route::delete('/connection/{connection_id}', [AuthController::class, 'destroyConnection'])->middleware('auth:sanctum');
+    Route::delete('/connection/{connection_id}', [AuthController::class, 'destroyConnection'])->middleware(['auth:sanctum', VerifyShopifySession::class]);
 });
 
 Route::get('/all-plans', [SubscriptionController::class, 'showAllProducts']);
 Route::post('/contact-us', [GeneralTaskController::class, 'storeMessage']);
 
 // Protected Routes
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['sanctum.shopify.auth'])->group(function () {
     // User Routes
     Route::get('/user', function (Request $request) {
         return response()->json([
@@ -55,6 +55,7 @@ Route::middleware('auth:sanctum')->group(function () {
             ]
         ]);
     });
+    // Route::post('/create-jwt-token', [GeneralTaskController::class, 'createJwtToken']);
 
     Route::post('/user/update-details',[UserController::class, 'updateDetails']);
     Route::get('/user/shopify-stores',[UserController::class, 'fetchShopifyAccounts']);
@@ -107,7 +108,7 @@ Route::middleware('auth:sanctum')->group(function () {
 Route::prefix('webhooks')->group(function () {
     Route::post('/paddle', [WebhookController::class, 'handlePaddleWebhook']);
     Route::post('/n8n', [WebhookController::class, 'handleN8NWebhook']);
-    Route::post('/shopify/data_request', [WebhookController::class, 'handleShopifyWebhook']);
+    Route::post('/shopify', [WebhookController::class, 'handleShopifyWebhook']);
     Route::post('/shopify/customers/redact', [WebhookController::class, 'handleShopifyWebhookCustomer']);
     Route::post('/shopify/shop/redact', [WebhookController::class, 'handleShopifyWebhookShop']);
 });

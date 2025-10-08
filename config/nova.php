@@ -162,7 +162,7 @@ return [
     */
 
     'brand' => [
-        'logo' => public_path('/drophero-logo.svg'),
+        'logo' => public_path('/Drophero.svg'),
 
     //     'colors' => [
     //         "400" => "24, 182, 155, 0.5",
