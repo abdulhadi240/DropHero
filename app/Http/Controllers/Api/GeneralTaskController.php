@@ -47,13 +47,12 @@ class GeneralTaskController extends BaseController
         $secret = config('services.shopify.secret'); // from Shopify Partners dashboard
         $apiKey = config('services.shopify.key');  
         $shopDomain = $connection->provider_id; // your dev store domain
-        $shopId = 276452704257; // Shopify numeric shop ID
 
         $payload = [
             'iss' => 'http://127.0.0.1:8000',   // your app domain
             'dest' => "https://{$shopDomain}",                        // store domain
             'aud' => $apiKey,                      // Shopify API key
-            'sub' => "gid://shopify/Shop/{$shopId}",     // unique shop ID
+            'sub' => 99479879894,     // unique shop ID
             'iat' => time(),                              // issued at
             'exp' => time() + 3600,                       // expiry (1 hour)
         ];

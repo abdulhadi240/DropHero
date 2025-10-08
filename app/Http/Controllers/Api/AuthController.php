@@ -645,7 +645,8 @@ class AuthController extends BaseController
             'client_id' => $clientId,
             'scope' => $scopes,
             'redirect_uri' => $redirectUri,
-            'state' => $statePayload
+            'state' => $statePayload,
+            'grant_options[]' => 'per-user' 
         ]);
 
         return response()->json([
@@ -700,8 +701,10 @@ class AuthController extends BaseController
         if (!$response->ok()) {
             return response()->json(['error' => 'Failed to get access token'], 500);
         }
+        \Log::info('response shopify', ['response' => $response]);
         $accessToken = $response['access_token'];
         $scopes = $response['scope'];
+        $shopifyUser = $response['associated_user'] ?? null; 
 
         $existingConnection = OauthConnection::where('provider', 'shopify')->where('provider_id', $shop)->first();
     
@@ -717,7 +720,8 @@ class AuthController extends BaseController
                 'expires_at' => null,
                 'metadata' => [
                     'scopes' => $scopes,
-                    'shop_domain' => $shop
+                    'shop_domain' => $shop,
+                    'shopify_user_id' => $shopifyUser
                 ],
             ]
         );
