@@ -24,7 +24,7 @@ class SubscriptionController extends BaseController
 
     public function index(Request $request)
     {
-        $user = auth()->user();
+        $user = $request->user(); 
         // $subscriptions = $user->subscriptions; for fetching all subscriptions
 
         $subscriptions = $user->subscriptions()->with('items.plan')
@@ -39,7 +39,7 @@ class SubscriptionController extends BaseController
 
     public function store(Request $request)
     {
-        $user = auth()->user();
+        $user = $request->user(); 
         $request->validate([
             'plan_id' => 'required|exists:plans,plan_id',
         ]);
@@ -116,7 +116,7 @@ class SubscriptionController extends BaseController
 
     public function update(Request $request)
     {
-        $user = auth()->user();
+        $user = $request->user(); 
         $request->validate([
             'plan_id' => 'required|exists:plans,plan_id',
             'upgrade_option' => 'required|in:immediate,next_cycle',
@@ -172,7 +172,7 @@ class SubscriptionController extends BaseController
 
     public function previewUpgrade(Request $request)
     {
-        $user = auth()->user();
+        $user = $request->user(); 
 
         $request->validate([
             'plan_id' => 'required|exists:plans,plan_id',
@@ -259,7 +259,7 @@ class SubscriptionController extends BaseController
 
     public function downgradePlan(Request $request)
     {
-        $user = auth()->user();
+        $user = $request->user(); 
 
         $request->validate([
             'plan_id' => 'required|exists:plans,plan_id',
@@ -303,7 +303,7 @@ class SubscriptionController extends BaseController
 
     public function cancelPlan(Request $request)
     {
-        $user = auth()->user();
+        $user = $request->user(); 
         $subscription = $user->subscriptions()->where('status', 'active')->first();
 
         if (! $subscription) {
@@ -337,7 +337,7 @@ class SubscriptionController extends BaseController
 
     public function updatePaymentMethod(Request $request)
     {
-        $user = auth()->user();
+        $user = $request->user(); 
 
         $subscription = $user->subscriptions()->active()->first();
 

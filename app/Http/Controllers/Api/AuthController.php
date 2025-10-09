@@ -628,7 +628,7 @@ class AuthController extends BaseController
         if (!$shop) {
             return response()->json(['error' => 'Missing shop parameter'], 422);
         }
-        $user = auth()->user();
+        $user = $request->user(); 
         if (!$user) {
             return response()->json(['error' => 'Invalid user'], 404);
         }
