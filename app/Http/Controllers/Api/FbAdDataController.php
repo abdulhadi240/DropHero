@@ -26,7 +26,8 @@ class FbAdDataController extends BaseController
     public function store(StoreFbAdDataRequest $request)
     {
         try {
-            $user = $request->user(); 
+            // $user = $request->user(); 
+            $user = auth()->user();
 
             if (!$user->drop_expiry_date || now()->greaterThan($user->drop_expiry_date)) {
                 return $this->validationErrorResponse([
@@ -125,7 +126,7 @@ class FbAdDataController extends BaseController
      */
     public function getByWorkflow($workflowId)
     {
-        $user = $request->user(); 
+        $user = auth()->user();
         
         $workflow = Workflow::where('user_id', $user->id)
             ->with('fbAdData')
@@ -195,7 +196,7 @@ class FbAdDataController extends BaseController
      */
     public function stats()
     {
-        $user = $request->user(); 
+        $user = auth()->user();
         
         $stats = [
             'total_ads' => FbAdData::whereHas('workflow', function ($q) use ($user) {
