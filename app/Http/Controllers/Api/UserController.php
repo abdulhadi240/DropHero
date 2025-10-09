@@ -46,7 +46,8 @@ class UserController extends BaseController
 
     public function fetchShopifyAccounts(Request $request)
     {
-        $user = $request->user();
+        // $user = $request->user();
+        $user = auth()->user(); 
 
         // Fetch Shopify connections for this user
         $stores = OAuthConnection::where('user_id', $user->id)->where('provider', 'shopify')->paginate(15);

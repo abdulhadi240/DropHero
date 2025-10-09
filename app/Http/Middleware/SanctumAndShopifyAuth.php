@@ -41,6 +41,8 @@ class SanctumAndShopifyAuth
             }
             // manually set request user
             $request->setUserResolver(fn() => $user);
+            Auth::setUser($user);
+            // \Log::info('middleware check - user', ['user' => Auth::user()]);        
             \Log::info('middleware check - bearer token');
             \Log::info('userR check', ['userRMiddlw' => $user]);
             return $next($request);
@@ -77,6 +79,7 @@ class SanctumAndShopifyAuth
 
                 $request->shopifySession = $decoded;
                 $request->setUserResolver(fn() => $user);
+                Auth::setUser($user);
 
             } catch (\Exception $e) {
                 return response()->json([
