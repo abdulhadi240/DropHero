@@ -15,7 +15,7 @@ class WorkflowController extends BaseController
      */
     public function index(Request $request)
     {
-        $user = auth()->user();
+        $user = $request->user(); 
         
         $query = Workflow::where('user_id', $user->id)
             ->with('fbAdData')
@@ -50,7 +50,7 @@ class WorkflowController extends BaseController
      */
     public function show($id)
     {
-        $user = auth()->user();
+        $user = $request->user(); 
         
         $workflow = Workflow::where('user_id', $user->id)
             ->with('fbAdData')
@@ -66,7 +66,7 @@ class WorkflowController extends BaseController
      */
     public function stats()
     {
-        $user = auth()->user();
+        $user = $request->user(); 
         
         $stats = [
             'total_workflows' => Workflow::where('user_id', $user->id)->count(),
@@ -105,7 +105,7 @@ class WorkflowController extends BaseController
      */
     public function destroy($id)
     {
-        $user = auth()->user();
+        $user = $request->user(); 
         
         $workflow = Workflow::where('user_id', $user->id)->findOrFail($id);
         
@@ -124,7 +124,7 @@ class WorkflowController extends BaseController
      */
     public function pollN8NContent($id)
     {
-        $user = auth()->user();
+        $user = $request->user(); 
         $workflow = Workflow::where('user_id', $user->id)->findOrFail($id);
         $response = Http::asForm()->post('https://ricom.app.n8n.cloud/webhook/fetch-data', [
             'run_id' => $workflow->id,
@@ -138,7 +138,7 @@ class WorkflowController extends BaseController
     public function pollN8NPublish($id)
     {
         // Todo: add limit for a workflow and show error messages
-        $user = auth()->user();
+        $user = $request->user(); 
         $workflow = Workflow::where('user_id', $user->id)->findOrFail($id);
         $response = Http::asForm()->post('https://ricom.app.n8n.cloud/webhook/status', [
             'run_id' => $workflow->id,

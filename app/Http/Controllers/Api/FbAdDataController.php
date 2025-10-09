@@ -16,6 +16,7 @@ use App\Jobs\FetchN8NContentJob;
 use App\Jobs\CheckN8NPublishStatusJob;
 use App\Jobs\TriggerN8NContentJob;
 use App\Jobs\TriggerN8NPublishingJob;
+use Illuminate\Support\Facades\Auth;
 
 class FbAdDataController extends BaseController
 {
@@ -25,7 +26,7 @@ class FbAdDataController extends BaseController
     public function store(StoreFbAdDataRequest $request)
     {
         try {
-            $user = auth()->user();
+            $user = $request->user(); 
 
             if (!$user->drop_expiry_date || now()->greaterThan($user->drop_expiry_date)) {
                 return $this->validationErrorResponse([
@@ -124,7 +125,7 @@ class FbAdDataController extends BaseController
      */
     public function getByWorkflow($workflowId)
     {
-        $user = auth()->user();
+        $user = $request->user(); 
         
         $workflow = Workflow::where('user_id', $user->id)
             ->with('fbAdData')
@@ -141,7 +142,12 @@ class FbAdDataController extends BaseController
      */
     public function index(Request $request)
     {
-        $user = auth()->user();
+        $user = $request->user(); 
+        if (!$user) {
+            return response()->json(['error' => 'Unauthenticated'], 401);
+        }
+
+        // \Log::info('User retrieved in controller', ['user' => $user]);
         
         $query = FbAdData::whereHas('workflow', function ($q) use ($user) {
             $q->where('user_id', $user->id);
@@ -189,7 +195,7 @@ class FbAdDataController extends BaseController
      */
     public function stats()
     {
-        $user = auth()->user();
+        $user = $request->user(); 
         
         $stats = [
             'total_ads' => FbAdData::whereHas('workflow', function ($q) use ($user) {
@@ -244,7 +250,7 @@ class FbAdDataController extends BaseController
     public function publishToPlatforms(Request $request, $workflowId)
     {
         try {
-            $user = auth()->user();
+            $user = $request->user(); 
             $workflow = Workflow::where('user_id', $user->id)->with('fbAdData')->findOrFail($workflowId);
 
             // Check if workflow is ready for publishing

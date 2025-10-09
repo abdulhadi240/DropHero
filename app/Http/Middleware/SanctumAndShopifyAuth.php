@@ -24,16 +24,20 @@ class SanctumAndShopifyAuth
         $shopifyToken = $request->header('X-Shopify-Session-Token');
         // \Log::info('middleware check 1');
 
-        // Case 1: Bearer token (Sanctum)
-        if ($request->bearerToken()) {
-            // \Log::info('middleware check 2');
+        // Case 1: Bearer token (Sanctum) And When Both are present then priortizing bearer
+        if ($request->bearerToken() ) {
+            if ($shopifyToken) {
+                \Log::warning('Both Bearer and Shopify tokens sent. Prioritizing Bearer token.');
+            }
+
             $user = Auth::guard('sanctum')->user(); // attempts to authenticate token
             if (!$user) {
                 return response()->json(['error' => 'Unauthenticated.'], 401);
             }
             // manually set request user
             $request->setUserResolver(fn() => $user);
-            // \Log::info('middleware check 3');
+            // \Log::info('middleware check 2');
+            \Log::info('userR check', ['userRMiddlw' => $user]);
             return $next($request);
         }
 
