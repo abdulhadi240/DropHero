@@ -22,7 +22,12 @@ class SanctumAndShopifyAuth
     {
         $bearerToken = $request->bearerToken();
         $shopifyToken = $request->header('X-Shopify-Session-Token');
-        // \Log::info('middleware check 1');
+        \Log::info('Middleware check - initial', [
+            'url' => $request->fullUrl(),      // full URL including query parameters
+            'method' => $request->method(),    // HTTP method
+            'bearer_token_present' => !empty($bearerToken),
+            'shopify_token_present' => !empty($shopifyToken)
+        ]);
 
         // Case 1: Bearer token (Sanctum) And When Both are present then priortizing bearer
         if ($request->bearerToken() ) {
@@ -36,7 +41,7 @@ class SanctumAndShopifyAuth
             }
             // manually set request user
             $request->setUserResolver(fn() => $user);
-            // \Log::info('middleware check 2');
+            \Log::info('middleware check - bearer token');
             \Log::info('userR check', ['userRMiddlw' => $user]);
             return $next($request);
         }
