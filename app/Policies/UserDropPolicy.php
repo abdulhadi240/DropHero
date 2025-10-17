@@ -53,7 +53,7 @@ class UserDropPolicy
      */
     public function restore(User $user, UserDrop $userDrop): bool
     {
-        return false;
+        return $user->hasRole(['Admin', 'Super Admin']);
     }
 
     /**
@@ -61,6 +61,6 @@ class UserDropPolicy
      */
     public function forceDelete(User $user, UserDrop $userDrop): bool
     {
-        return false;
+        return $user->hasRole(['Admin', 'Super Admin']);
     }
 }

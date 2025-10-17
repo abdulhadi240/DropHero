@@ -53,7 +53,7 @@ class OauthConnectionPolicy
      */
     public function restore(User $user, OauthConnection $oauthConnection): bool
     {
-        return false;
+        return $user->hasRole(['Admin', 'Super Admin']);
     }
 
     /**

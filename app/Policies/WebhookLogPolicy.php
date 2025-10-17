@@ -53,7 +53,7 @@ class WebhookLogPolicy
      */
     public function restore(User $user, WebhookLog $webhookLog): bool
     {
-        return false;
+        return $user->hasRole(['Admin', 'Super Admin']);
     }
 
     /**

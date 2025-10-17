@@ -21,7 +21,8 @@ class UserController extends BaseController
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'default_language' => 'required|string|max:10',
-            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,jfif|max:2048', 
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,jfif|max:2048',
+            'password' => 'nullable|string|min:8|confirmed',
         ]);
 
         $user->name = $validated['name'];
@@ -35,6 +36,11 @@ class UserController extends BaseController
             // Store new image
             $path = $request->file('image')->store('user_images', 'public');
             $user->image = $path;
+        }
+
+        // Handle password update (only if provided)
+        if (!empty($validated['password'])) {
+            $user->password = bcrypt($validated['password']);
         }
 
         $user->save();

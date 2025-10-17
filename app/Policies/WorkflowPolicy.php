@@ -53,7 +53,7 @@ class WorkflowPolicy
      */
     public function restore(User $user, Workflow $workflow): bool
     {
-        return false;
+        return $user->hasRole(['Admin', 'Super Admin']);
     }
 
     /**
