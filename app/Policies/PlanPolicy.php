@@ -53,7 +53,7 @@ class PlanPolicy
      */
     public function restore(User $user, Plan $plan): bool
     {
-        return false;
+        return $user->hasRole(['Admin', 'Super Admin']);
     }
 
     /**

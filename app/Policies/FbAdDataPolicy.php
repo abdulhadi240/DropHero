@@ -53,7 +53,7 @@ class FbAdDataPolicy
      */
     public function restore(User $user, FbAdData $fbAdData): bool
     {
-        return false;
+        return $user->hasRole(['Admin', 'Super Admin']);
     }
 
     /**

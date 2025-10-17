@@ -53,7 +53,7 @@ class SubscriptionItemPolicy
      */
     public function restore(User $user, SubscriptionItem $subscriptionItem): bool
     {
-        return false;
+        return $user->hasRole(['Admin', 'Super Admin']);
     }
 
     /**
