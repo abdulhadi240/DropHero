@@ -560,7 +560,10 @@ class AuthController extends BaseController
 
             $userId = $decodedState['user_id'];
             $user = User::findOrFail($userId);
-            $socialUser = Socialite::driver('facebook')->stateless()->user();
+
+            $callbackUrl = config('services.facebook.ads_redirect_uri', route('meta.ads.callback'));
+
+            $socialUser = Socialite::driver('facebook')->stateless()->redirectUrl($callbackUrl)->user();
 
             $facebookId = $socialUser->getId();
             $email = $socialUser->getEmail();
