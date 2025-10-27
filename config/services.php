@@ -52,6 +52,7 @@ return [
         'client_id' => env('FACEBOOK_CLIENT_ID'),
         'client_secret' => env('FACEBOOK_CLIENT_SECRET'),
         'redirect' => env('FACEBOOK_REDIRECT_URI'),
+        'ads_redirect_uri' => env('META_ADS_REDIRECT_URI'),
     ],
 
 ];

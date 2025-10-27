@@ -514,9 +514,10 @@ class AuthController extends BaseController
             'user_id' => $user->id,
         ]));
 
-        $callbackUrl = route('meta.ads.callback');
+        $callbackUrl = config('services.facebook.ads_redirect_uri', route('meta.ads.callback'));
 
-        $facebookDriver = Socialite::driver('facebook')->stateless();
+        $facebookDriver = Socialite::driver('facebook')->stateless()->scopes(['email','public_profile','ads_read','business_management','pages_read_engagement','pages_manage_ads','pages_show_list',
+        ]);
 
         // Facebook OAuth base URL with your redirect URI
         $baseAuthUrl = 'https://www.facebook.com/v23.0/dialog/oauth';
@@ -603,7 +604,7 @@ class AuthController extends BaseController
             // $token = $user->createToken('auth_token')->plainTextToken;
             $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
             return redirect()->away(
-                "{$frontendUrl}/auth/callback?success=true&provider=facebook"
+                "{$frontendUrl}/auth/callback?success=true&provider=meta_ads"
             );
                 
         } catch (\Exception $e) {
