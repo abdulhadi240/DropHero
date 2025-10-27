@@ -27,6 +27,7 @@ use App\Nova\SubscriptionItem;
 use App\Nova\Transaction;
 use App\Nova\ContactUs;
 use Opcodes\LogViewer\Facades\LogViewer;
+use Illuminate\Support\Facades\Auth;
 
 class NovaServiceProvider extends NovaApplicationServiceProvider
 {
@@ -45,7 +46,19 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
         });
 
         LogViewer::auth(function ($request) {
-            return auth()->check();
+            $user = Auth::user();
+            if (!$user) {
+                // Force redirect instead of returning false
+                redirect('/app/login')->send();
+                exit;
+            }
+
+            // ✅ Allow only Admin or users with 'viewNova' permission
+            if ($user->hasRole('Admin') || $user->can('viewNova')) {
+                return true;
+            }
+
+            abort(403, 'Unauthorized access to Log Viewer.');
         });
 
         // Customize sidebar menu
