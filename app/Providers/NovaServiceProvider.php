@@ -45,11 +45,7 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
         });
 
         LogViewer::auth(function ($request) {
-            if(auth()->check())
-            {
-                return true;
-            }
-            return false;
+            return true;
         });
 
         // Customize sidebar menu
