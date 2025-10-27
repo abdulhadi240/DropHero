@@ -26,7 +26,7 @@ use App\Nova\Subscription;
 use App\Nova\SubscriptionItem;
 use App\Nova\Transaction;
 use App\Nova\ContactUs;
-// use Opcodes\LogViewer\Facades\LogViewer;
+use Opcodes\LogViewer\Facades\LogViewer;
 
 class NovaServiceProvider extends NovaApplicationServiceProvider
 {
@@ -44,9 +44,9 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
             return '<div style="text-align: center;">Powered by DropHero Ad Automation Platform</div>';
         });
 
-        // LogViewer::auth(function ($request) {
-        //     return auth()->check();
-        // });
+        LogViewer::auth(function ($request) {
+            return true;
+        });
 
         // Customize sidebar menu
         Nova::mainMenu(function (Request $request) {
