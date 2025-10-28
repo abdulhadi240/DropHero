@@ -607,7 +607,7 @@ class AuthController extends BaseController
             // $token = $user->createToken('auth_token')->plainTextToken;
             $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
             return redirect()->away(
-                "{$frontendUrl}/auth/callback?success=true&provider=meta_ads"
+                "{$frontendUrl}/dashboard/settings/connected-accounts/facebook-callback?success=true&provider=meta_ads"
             );
                 
         } catch (\Exception $e) {
@@ -615,7 +615,7 @@ class AuthController extends BaseController
             \Log::error('Validation failed: ' . $e->getMessage());
             $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
             return redirect()->away(
-                "{$frontendUrl}/auth/callback?error=" . urlencode($e->getMessage()) . "&success=false"
+                "{$frontendUrl}/dashboard/settings/connected-accounts/facebook-callback?error=" . urlencode($e->getMessage()) . "&success=false"
             );
         }
     }
