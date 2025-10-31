@@ -346,6 +346,18 @@ class WebhookController extends BaseController
         $user = User::whereHas('customer', function ($q) use ($data) {
             $q->where('paddle_id', $data['customer_id']);
         })->first();
+
+        // Try to find existing transaction
+        $existing = Transaction::where('paddle_id', $data['id'])->first();
+
+        // Determine billed_at logic
+        if (!empty($data['billed_at'])) {
+            $billedAt = $data['billed_at']; // use from webhook
+        } elseif ($existing && !empty($existing->billed_at)) {
+            $billedAt = $existing->billed_at; // use previously stored value
+        } else {
+            $billedAt = now(); // default fallback
+        }
     
         Transaction::updateOrCreate(
             ['paddle_id' => $data['id']], // transaction id
@@ -358,7 +370,7 @@ class WebhookController extends BaseController
                 'total' => $data['details']['totals']['total'],
                 'tax' => $data['details']['totals']['tax'],
                 'currency' => $data['currency_code'],
-                'billed_at' => $data['billed_at'] ?? null,
+                'billed_at' => $billedAt,
             ]
         );
 
