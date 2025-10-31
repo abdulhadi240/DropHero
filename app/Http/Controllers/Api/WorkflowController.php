@@ -18,7 +18,7 @@ class WorkflowController extends BaseController
         $user = auth()->user();
         
         $query = Workflow::where('user_id', $user->id)
-            ->with('fbAdData')
+            ->where('status', '!=', 'failed')->with('fbAdData')
             ->orderBy('created_at', 'desc');
 
         // Apply status filter
@@ -32,9 +32,11 @@ class WorkflowController extends BaseController
         }
 
         if ($request->has('is_generated')) {
-            if ($request->is_generated == 'true' || $request->is_generated == 1) {
+            $isGenerated = filter_var($request->is_generated, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+            if ($isGenerated === true) {
                 $query->whereNotNull('generated_content');
-            } elseif ($request->is_generated == 'false' || $request->is_generated == 0) {
+            } elseif ($isGenerated === false) {
                 $query->whereNull('generated_content');
             }
         }
