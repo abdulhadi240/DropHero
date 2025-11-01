@@ -141,39 +141,48 @@ class WorkflowController extends BaseController
     {
         // Todo: add limit for a workflow and show error messages
         $user = auth()->user();
-        $workflow = Workflow::where('user_id', $user->id)->findOrFail($id);
+        // Allow Admins to fetch any workflow, users only their own
+        if ($user->hasRole('Admin')) {
+            $workflow = Workflow::findOrFail($id);
+        } else {
+            $workflow = Workflow::find($id);
+
+            // If not found or not owned by user → show custom error
+            if (!$workflow || $workflow->user_id !== $user->id) {
+                return $this->errorResponse(
+                    "You don’t have permission to update this workflow.",
+                    403
+                );
+            }
+        }
+
         $response = Http::asForm()->post('https://ricom.app.n8n.cloud/webhook/status', [
             'run_id' => $workflow->id,
         ]);
         $json = $response->json();
         // Ensure data exists and is an array
-       if (!empty($json[0]) && is_array($json[0])) {
-            $n8nStatus = $json[0];
+        if (!empty($json[0]) && is_array($json[0])) {
+                $n8nStatus = $json[0];
 
-            // \Log::info('N8N Status Data:', $n8nStatus);
+                // \Log::info('N8N Status Data:', $n8nStatus);
 
-            $workflow->update([
-                'detailed_status'             => $n8nStatus,
-                'content_creation_status'    => $n8nStatus['content_creation'] ?? 'In_Progress',
-                'shopify_creation_status'    => $n8nStatus['shopify creation'] ?? 'false',
-                'facebook_ad_single_status'  => $n8nStatus['facebook ad (single)'] ?? 'false',
-                'facebook_ad_carousel_status'=> $n8nStatus['facebook ad (carasoul)'] ?? 'false',
-                'facebook_ad_slideshow_status'=> $n8nStatus['facebook ad (slideshow)'] ?? 'false',
-                'facebook_ad_video_status'   => $n8nStatus['facebook ad (video)'] ?? 'false',
-                'images_status'              => $n8nStatus['images'] ?? 'false',
-                'scraping_status'            => $n8nStatus['scraping websites'] ?? 'false',
-                'content_saved_status'       => $n8nStatus['content saved'] ?? 'false',
-                'docs_url'                   => $n8nStatus['docs'] ?? null,
+                // Delegate the update to model
+                $workflow->updateDetailedStatus($n8nStatus);
+        }
+        else {
+            // Log a info but skip update
+            \Log::info('Empty or invalid N8N response — skipping workflow update', [
+                'workflow_id' => $workflow->id,
+                'n8n_response' => $json,
             ]);
         }
 
-        $detailedStatus = is_string($workflow->detailed_status)
-            ? json_decode($workflow->detailed_status, true)
-            : $workflow->detailed_status;
+        $detailedStatus = is_string($workflow->detailed_status) ? json_decode($workflow->detailed_status, true)
+                                                                : ($workflow->detailed_status ?? []);
 
         $data = array_merge($detailedStatus, [
-            'status' => $workflow->status,
-            'type'   => $workflow->type,
+            'system_type'   => $workflow->type,
+            'system_status' => $workflow->status,  
         ]);
 
         // return $this->successResponse($response->json(), 'N8N publish status polled');
