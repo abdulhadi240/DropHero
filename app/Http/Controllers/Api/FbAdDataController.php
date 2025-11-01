@@ -319,19 +319,19 @@ class FbAdDataController extends BaseController
             $validPageIds = $metaData['all_page_ids'] ?? [];
             $validAdAccounts = $metaData['all_ad_account_ids'] ?? [];
 
-            if ($metaPageId && !in_array($metaPageId, $validPageIds)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Selected Meta Page does not belong to your connected account.',
-                ], 422);
-            }
+            // if ($metaPageId && !in_array($metaPageId, $validPageIds)) {
+            //     return response()->json([
+            //         'success' => false,
+            //         'message' => 'Selected Meta Page does not belong to your connected account.',
+            //     ], 422);
+            // }
 
-            if ($metaAdAccountId && !in_array($metaAdAccountId, $validAdAccounts)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Selected Meta Ad Account does not belong to your connected account.',
-                ], 422);
-            }
+            // if ($metaAdAccountId && !in_array($metaAdAccountId, $validAdAccounts)) {
+            //     return response()->json([
+            //         'success' => false,
+            //         'message' => 'Selected Meta Ad Account does not belong to your connected account.',
+            //     ], 422);
+            // }
 
             // Determine which Meta data to use
             $selectedMeta = [
@@ -342,12 +342,12 @@ class FbAdDataController extends BaseController
             ];
 
             // Final validation before proceeding
-            if (empty($selectedMeta['page_id']) || empty($selectedMeta['ad_account'])) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No valid Meta Page or Ad Account found in your connection.',
-                ], 422);
-            }
+            // if (empty($selectedMeta['page_id']) || empty($selectedMeta['ad_account'])) {
+            //     return response()->json([
+            //         'success' => false,
+            //         'message' => 'No valid Meta Page or Ad Account found in your connection.',
+            //     ], 422);
+            // }
 
             // Update workflow status
             $workflow->update([
