@@ -25,10 +25,20 @@ class WebhookController extends BaseController
     {
         $json = $request->all();
 
+        \Log::info('N8N Webhook Received', [
+            'payload' => $json,
+            'source_ip' => $request->ip(),
+            'url' => $request->fullUrl(),
+        ]);
+
         $resultData = data_get($json, 'result_data', []);
         $workflow = Workflow::find($json['workflow_id']);
 
         if (! $workflow) {
+            \Log::info('N8N Webhook - Workflow Not Found', [
+                'workflow_id' => $json['workflow_id'] ?? null,
+            ]);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Workflow Not Found.',
@@ -36,15 +46,10 @@ class WebhookController extends BaseController
         }
 
         $workflow->update([
-            'status' => $json['status'] ?? 'completed',
+            'status' => $json['status'],
             'generated_content' => $resultData,
         ]);
 
-        // WebhookLog::create([
-        //     'provider' => 'N8N',
-        //     'url' => $request->fullUrl(),
-        //     'payload' => $json,
-        // ])->source()->associate($workflow)->save();
         $workflow->webhookLogs()->create([
             'provider' => 'n8n',
             'url' => $request->fullUrl(),
