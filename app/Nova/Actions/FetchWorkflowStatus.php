@@ -40,32 +40,46 @@ class FetchWorkflowStatus extends Action
 
             // If the controller returns a JsonResponse, convert to array
             $n8nStatusResponse = $response->getData(true);
+            
+            // 1. Permission denied or other error from controller
+            if (isset($n8nStatusResponse['success']) &&  $n8nStatusResponse['success'] === false) {
+                \Log::warning('Workflow fetch denied or failed (Action)', [
+                    'workflow_id' => $workflow->id,
+                    'response' => $n8nStatusResponse,
+                ]);
 
-            // Extract the first status object from the "data" array
-            $n8nStatus = $n8nStatusResponse['data'][0] ?? [];
+                return Action::danger($n8nStatusResponse['message'] ?? 'Failed to update workflow.');
+            }
 
-            $updateData = [
-                'content_creation_status'      => $n8nStatus['content_creation'] ?? 'In_Progress',
-                'shopify_creation_status'      => $n8nStatus['shopify creation'] ?? 'false',
-                'facebook_ad_single_status'    => $n8nStatus['facebook ad (single)'] ?? 'false',
-                'facebook_ad_carousel_status'  => $n8nStatus['facebook ad (carasoul)'] ?? 'false',
-                'facebook_ad_slideshow_status' => $n8nStatus['facebook ad (slideshow)'] ?? 'false',
-                'facebook_ad_video_status'     => $n8nStatus['facebook ad (video)'] ?? 'false',
-                'images_status'                => $n8nStatus['images'] ?? 'false',
-                'scraping_status'              => $n8nStatus['scraping websites'] ?? 'false',
-                'content_saved_status'         => $n8nStatus['content saved'] ?? 'false',
-                'docs_url'                     => $n8nStatus['docs'] ?? null,
-            ];
+            // 2. Extract the first status object from the "data" array
+            $data = $n8nStatusResponse['data'] ?? [];
 
-            // Check if shopify_creation_status is FINISHED → set main status to completed
-            // if (($n8nStatus['shopify creation']) === 'FINISHED') {
-            //     $updateData['status'] = 'completed'; 
-            // }
+            if (isset($data[0]) && is_array($data[0])) {
+                $n8nStatus = $data[0];
+            } elseif (is_array($data) && !isset($data[0])) {
+                $n8nStatus = $data;
+            } else {
+                $n8nStatus = [];
+            }
 
-            // Update workflow
-            $workflow->update($updateData);
+            if (empty($n8nStatus) || !is_array($n8nStatus)) {
+                \Log::warning('Empty N8N response(Action) - Skipping workflow update', [
+                    'workflow_id' => $workflow->id,
+                    'raw_response' => $n8nStatusResponse,
+                ]);
+
+                return Action::danger('N8N returned an empty response. No updates were made to this workflow.');
+            }
+
+            // ✅ Use model method as single point of update
+            $workflow->updateDetailedStatus($n8nStatus);
 
         } catch (\Exception $e) {
+            \Log::error('Error updating workflow(Action)', [
+                'workflow_id' => $workflow->id ?? null,
+                'message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
             return Action::danger("Error updating Workflow #{$workflow->id}: " . $e->getMessage());
         }
 

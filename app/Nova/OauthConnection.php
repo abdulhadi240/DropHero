@@ -8,6 +8,7 @@ use Laravel\Nova\Fields\BelongsTo;
 use Laravel\Nova\Fields\Select;
 use Laravel\Nova\Fields\Text;
 use Laravel\Nova\Fields\Code;
+use Laravel\Nova\Fields\Password;
 use Laravel\Nova\Fields\DateTime;
 use Laravel\Nova\Fields\Boolean;
 use Laravel\Nova\Fields\Badge;
@@ -67,12 +68,12 @@ class OauthConnection extends Resource
                 ->rules('required', 'string', 'max:255')
                 ->hideFromIndex(),
 
-            Text::make('Access Token')
+            Password::make('Access Token')
                 ->hideFromIndex()
                 ->hideFromDetail()
                 ->help('Encrypted access token - hidden for security'),
 
-            Text::make('Refresh Token')
+            Password::make('Refresh Token')
                 ->hideFromIndex()
                 ->hideFromDetail()
                 ->help('Encrypted refresh token - hidden for security'),
