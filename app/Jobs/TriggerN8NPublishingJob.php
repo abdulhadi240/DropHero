@@ -20,44 +20,67 @@ class TriggerN8NPublishingJob implements ShouldQueue
 
     public $workflowId;
     public $shopifyDomain;
+    public $metaData;
 
-    public function __construct($workflowId, $shopifyDomain)
+    public function __construct($workflowId, $shopifyDomain, array $metaData = [])
     {
         $this->workflowId = $workflowId;
         $this->shopifyDomain = $shopifyDomain;
+        $this->metaData = $metaData;
     }
 
     public function handle()
     {
-        $workflow = Workflow::with('fbAdData')->find($this->workflowId);
+        $workflow = Workflow::with('fbAdData', 'user.oauthConnections')->find($this->workflowId);
         if (!$workflow || !$workflow->fbAdData) {
             Log::error('No FB ad data found for workflow', ['workflow_id' => $this->workflowId]);
             return;
         }
 
-        $token = config('meta.ad_token');
-        $accountId = config('meta.account_id');
-        $pageId = config('meta.page_id');
+        $user = $workflow->user;
 
         $shopifyToken = $workflow->user->oauthConnections()->where('provider', 'shopify')->where('metadata->shop_domain', $this->shopifyDomain)->value('access_token');
         if (! $shopifyToken) {
             $shopifyToken = optional($workflow->user->shopifyConnection)->access_token;
         }
-        $facebookToken = $workflow->user->facebookConnection;
         $shopifyAccessToken = null;
-        $facebookAccessToken = null;
 
         try {
-           $shopifyAccessToken = $shopifyToken ?: null;
+           $shopifyAccessToken = $shopifyToken;
+            if(!$shopifyAccessToken){
+                Log::info('Shopify Token not found');
+            }
+            else{
+                Log::info('Shopify Token found');
+            }
         } catch (DecryptException $e) {
-            Log::warning("Failed to decrypt Shopify token for user {$workflow->user_id}: " . $e->getMessage());
+            Log::log("Failed to decrypt Shopify token for user {$workflow->user_id}: " . $e->getMessage());
         }
 
+        $metaConnection = $user->oauthConnections()->where('provider', 'meta_ad')->first();
+        $metaAccessToken = null;
+        if ($metaConnection && $metaConnection->access_token) {
+            try {
+                $metaAccessToken = $metaConnection->access_token;
+                if(!$shopifyAccessToken){
+                    Log::info('Meta Token not found');
+                }
+                else{
+                    Log::info('Meta Token found');
+                }
+            } catch (DecryptException $e) {
+                Log::log("Failed to decrypt Meta token for user {$user->id}: " . $e->getMessage());
+            }
+        }
         // try {
         //     $facebookAccessToken = $facebookToken ? $facebookToken->access_token : null;
         // } catch (DecryptException $e) {
         //     Log::warning("Failed to decrypt Facebook token for user {$workflow->user_id}: " . $e->getMessage());
         // }
+
+        $metaToken = $metaAccessToken;
+        $accountId = $this->metaData['ad_account'];
+        $pageId = $this->metaData['page_id'];
 
         $fbAdData = $workflow->fbAdData;
         $generated = $workflow->generated_content;
@@ -93,7 +116,7 @@ class TriggerN8NPublishingJob implements ShouldQueue
                 'X-Shopify-Access-Token' => $shopifyAccessToken,
 
                 'IMAGE AD'=> "TRUE",
-                'FACEBOOK ACCESS TOKEN' => $token,
+                'FACEBOOK ACCESS TOKEN' => $metaToken,
                 'ACT ID' => $accountId,
                 'PAGE ID' => $pageId,
                 'RUN ID' => $workflow->id,
