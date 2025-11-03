@@ -81,7 +81,7 @@ class TriggerN8NPublishingJob implements ShouldQueue
         }
 
         $metaToken = $metaAccessToken;
-        $accountId = $this->metaData['ad_account'];
+        $accountId = $this->metaData['meta_ad_account'];
         $pageId = $this->metaData['page_id'];
 
         $fbAdData = $workflow->fbAdData;
@@ -139,7 +139,7 @@ class TriggerN8NPublishingJob implements ShouldQueue
             ]);
 
             CheckN8NPublishStatusJob::dispatch($workflow->id);
-            
+
             if (isset($n8nResponse['error']) && $n8nResponse['error']) {
                 $workflow->update([
                     'error_message' => $n8nResponse['error'],

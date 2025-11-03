@@ -262,6 +262,7 @@ class Workflow extends Model
             // 'status' => $status,
         ]);
 
+        $updateData = [];
         // Check if Shopify product creation finished
         if ( isset($n8nStatus['shopify creation']) && strtoupper($n8nStatus['shopify creation']) === 'FINISHED'
         ) {
@@ -270,8 +271,10 @@ class Workflow extends Model
         }
 
         // Optional: mark as processing if in progress but not finished
-        elseif ( isset($n8nStatus['shopify creation']) && strtoupper($n8nStatus['shopify creation']) === 'IN_PROGRESS'
-        ) {
+        elseif ( isset($n8nStatus['shopify creation']) &&  (
+                strtoupper($n8nStatus['shopify creation']) === 'IN_PROGRESS' ||
+                $n8nStatus['shopify creation'] === false
+            )) {
             $updateData['status'] = 'processing';
             $updateData['type'] = 'shopify_product';
         }
