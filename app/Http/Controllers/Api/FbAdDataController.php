@@ -252,9 +252,32 @@ class FbAdDataController extends BaseController
     {
         try {
             $user = $request->user();
-            $workflow = Workflow::where('user_id', $user->id)->with('fbAdData')->findOrFail($workflowId);
+            // 1. Validate request
+            $validated = $request->validate([
+                'meta_connection_id'   => 'required|integer|exists:oauth_connections,id',
+                'shopify_connection_id' => 'required|integer|exists:oauth_connections,id',
+            ], [
+                'meta_connection_id.required'   => 'Meta Ads connection is required.',
+                'meta_connection_id.exists'     => 'Selected Meta Ads connection does not exist.',
+                'shopify_connection_id.required' => 'Shopify connection is required.',
+                'shopify_connection_id.exists'   => 'Selected Shopify connection does not exist.',
+            ]);
 
-            // Check if workflow is ready for publishing
+            $hasMeta = $user->oauthConnections()->where('id', $validated['meta_connection_id'])->exists();
+            $hasShopify = $user->oauthConnections()->where('id', $validated['shopify_connection_id'])->exists();
+
+            if (! $hasMeta || ! $hasShopify) {
+                return $this->validationErrorResponse([], 'Unauthorized Access: One or more connections do not belong to your account.');
+            }
+
+            // 2. Fetch workflow and verify ownership
+            $workflow = Workflow::with('fbAdData')->findOrFail($workflowId);
+
+            if ($workflow->user_id !== $user->id) {
+                return $this->validationErrorResponse([], 'You are not authorized to access this workflow.');
+            }
+
+            //  3. Basic workflow status checks. Check if workflow is ready for publishing
             if ($workflow->status !== 'completed' && $workflow->type === 'content_generation') {
                 return $this->validationErrorResponse([], 'Workflow must have generated content before publishing');
             }
@@ -267,103 +290,46 @@ class FbAdDataController extends BaseController
                 return $this->validationErrorResponse([], 'Ad Is Already Generated');
             }
 
-            $hasShopify = $user->oauthConnections()->where('provider', 'shopify')->exists();
+            // 4. Load both OAuth connections
+            $shopifyConnection = $user->oauthConnections()->where('provider', 'shopify')
+                                ->where('id', $validated['shopify_connection_id'])->firstOrFail();
 
-            $hasMeta = $user->oauthConnections()->where('provider', 'meta_ad')->exists();
+                $shopifyMetadata = $shopifyConnection->metadata ?? [];
+                $shopifyDomain = $shopifyMetadata['shop_domain'] ?? null;
 
-            if (! $hasShopify) {
-                return $this->validationErrorResponse([
-                    'missing_connections' => ['shopify']
-                ], 'You must connect your Shopify Account before publishing.');
-            }
-
-            if (! $hasMeta) {
-                return $this->validationErrorResponse([
-                    'missing_connections' => ['meta_ad']
-                ], 'You must connect your Meta(Facebook) Ads Account before publishing.');
-            }
-
-
-            // Validate platform connections
-            // if (!$this->canUserPublishToPlatforms($user)) {
-            //     return $this->validationErrorResponse([
-            //         'missing_shopify' => !$user->hasActiveShopifyConnection(),
-            //         'missing_meta' => !$user->hasActiveFacebookConnection(),
-            //     ], 'Cannot publish to platforms - missing connections');
-            // }
-
-            $shopifyStoreId = $request->input('shopify_store_id');
-
-            if ($shopifyStoreId) {
-                // If multiple shopify connections are stored in a table
-                $shopifyStore = $user->oauthConnections()->where('provider', 'shopify')->where('provider_id', $shopifyStoreId)->first();
-
-                if (!$shopifyStore) {
-                    return $this->validationErrorResponse([], 'Selected Shopify store not found');
+                if (empty($shopifyDomain)) {
+                    return $this->validationErrorResponse([], 'Shopify store domain not found in connection metadata.');
                 }
 
-                $shopifyDomain = $shopifyStore->metadata['shop_domain'] ?? null;
-            } else {
-                // Fallback to user's default shopify store
-                $shopifyDomain = $user->shopifyConnection?->metadata['shop_domain'] ?? null;
-            }
+            $metaConnection = $user->oauthConnections()->where('provider', 'meta_ad')
+                                ->where('id', $validated['meta_connection_id'])->firstOrFail();
 
-            // --- Fetch selected or default Meta Page ---
-            $metaPageId = $request->input('meta_page_id');
-            $metaAdAccountId = $request->input('meta_ad_account');
+                $metaData = $metaConnection->metadata ?? [];
 
-            // User's saved Meta data (already casted to array)
-            $metaData = $user->metadata ?? [];
+                $selectedMeta = [
+                    'page_id'    => $metaData['page_id'] ?? null,
+                    'meta_ad_account' => $metaData['meta_ad_account'] ?? null,
+                ];
 
-            // --- Verify user owns the requested Meta Page / Ad Account ---
-            $validPageIds = $metaData['all_page_ids'] ?? [];
-            $validAdAccounts = $metaData['all_ad_account_ids'] ?? [];
+                if (empty($selectedMeta['page_id']) || empty($selectedMeta['meta_ad_account'])) {
+                    return $this->validationErrorResponse([], 'Meta Ads connection is missing required page or ad account details.');
+                }
 
-            // if ($metaPageId && !in_array($metaPageId, $validPageIds)) {
-            //     return response()->json([
-            //         'success' => false,
-            //         'message' => 'Selected Meta Page does not belong to your connected account.',
-            //     ], 422);
-            // }
 
-            // if ($metaAdAccountId && !in_array($metaAdAccountId, $validAdAccounts)) {
-            //     return response()->json([
-            //         'success' => false,
-            //         'message' => 'Selected Meta Ad Account does not belong to your connected account.',
-            //     ], 422);
-            // }
-
-            // Determine which Meta data to use
-            $selectedMeta = [
-                'page_id' => $metaPageId
-                    ?? ($metaData['page_id'] ?? ($validPageIds[0] ?? null)),
-                'ad_account' => $metaAdAccountId
-                    ?? ($metaData['meta_ad_account'] ?? ($validAdAccounts[0] ?? null)),
-            ];
-
-            // Final validation before proceeding
-            // if (empty($selectedMeta['page_id']) || empty($selectedMeta['ad_account'])) {
-            //     return response()->json([
-            //         'success' => false,
-            //         'message' => 'No valid Meta Page or Ad Account found in your connection.',
-            //     ], 422);
-            // }
-
-            // Update workflow status
+            //  5. Update workflow
             $workflow->update([
                 'type' => 'shopify_product',
                 'status' => 'processing',
                 'configuration' => array_merge($workflow->configuration ?? [], [
                     'shopify_store' =>  $shopifyDomain,
-                    // 'meta_ad_account' => $user->facebookConnection?->metadata['meta_ad_account'] ?? null,
-                    'meta_ad_account' =>  $selectedMeta['ad_account'],
+                    'meta_ad_account' =>  $selectedMeta['meta_ad_account'],
                     'meta_page_id' => $selectedMeta['page_id'],
                 ])
             ]);
 
-            // Dispatch job to handle n8n publishing and polling
+            // 6. Dispatch job to handle n8n publishing and polling
             TriggerN8NPublishingJob::dispatch($workflow->id, $shopifyDomain, $selectedMeta);
-
+            // 7. Respond success
             return $this->successResponse([
                 'workflow_id' => $workflow->id,
                 'status' => $workflow->status,

@@ -261,5 +261,21 @@ class Workflow extends Model
             // 'type' => $type,
             // 'status' => $status,
         ]);
+
+        // Check if Shopify product creation finished
+        if ( isset($n8nStatus['shopify creation']) && strtoupper($n8nStatus['shopify creation']) === 'FINISHED'
+        ) {
+            $updateData['status'] = 'completed';
+            $updateData['type'] = 'shopify_product';
+        }
+
+        // Optional: mark as processing if in progress but not finished
+        elseif ( isset($n8nStatus['shopify creation']) && strtoupper($n8nStatus['shopify creation']) === 'IN_PROGRESS'
+        ) {
+            $updateData['status'] = 'processing';
+            $updateData['type'] = 'shopify_product';
+        }
+
+        $this->update($updateData);
     }
 } 

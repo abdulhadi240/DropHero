@@ -32,6 +32,7 @@ class TriggerN8NPublishingJob implements ShouldQueue
     public function handle()
     {
         $workflow = Workflow::with('fbAdData', 'user.oauthConnections')->find($this->workflowId);
+
         if (!$workflow || !$workflow->fbAdData) {
             Log::error('No FB ad data found for workflow', ['workflow_id' => $this->workflowId]);
             return;
@@ -39,22 +40,26 @@ class TriggerN8NPublishingJob implements ShouldQueue
 
         $user = $workflow->user;
 
-        $shopifyToken = $workflow->user->oauthConnections()->where('provider', 'shopify')->where('metadata->shop_domain', $this->shopifyDomain)->value('access_token');
+        $shopifyToken = $user->oauthConnections()->where('provider', 'shopify')->where('metadata->shop_domain', $this->shopifyDomain)
+            ->value('access_token');
+
         if (! $shopifyToken) {
-            $shopifyToken = optional($workflow->user->shopifyConnection)->access_token;
+            $shopifyToken = optional($user->shopifyConnection)->access_token;
         }
         $shopifyAccessToken = null;
 
         try {
            $shopifyAccessToken = $shopifyToken;
-            if(!$shopifyAccessToken){
-                Log::info('Shopify Token not found');
-            }
-            else{
-                Log::info('Shopify Token found');
-            }
+            Log::info($shopifyAccessToken ? 'Shopify token found' : 'Shopify token not found', [
+                'user_id' => $user->id,
+                'workflow_id' => $workflow->id,
+            ]);
         } catch (DecryptException $e) {
-            Log::log("Failed to decrypt Shopify token for user {$workflow->user_id}: " . $e->getMessage());
+            Log::error("Failed to decrypt Shopify token", [
+                'user_id' => $user->id,
+                'workflow_id' => $workflow->id,
+                'error' => $e->getMessage(),
+            ]);
         }
 
         $metaConnection = $user->oauthConnections()->where('provider', 'meta_ad')->first();
@@ -62,21 +67,18 @@ class TriggerN8NPublishingJob implements ShouldQueue
         if ($metaConnection && $metaConnection->access_token) {
             try {
                 $metaAccessToken = $metaConnection->access_token;
-                if(!$shopifyAccessToken){
-                    Log::info('Meta Token not found');
-                }
-                else{
-                    Log::info('Meta Token found');
-                }
+                Log::info($metaAccessToken ? 'Meta token found' : 'Meta token not found', [
+                    'user_id' => $user->id,
+                    'workflow_id' => $workflow->id,
+                ]);
             } catch (DecryptException $e) {
-                Log::log("Failed to decrypt Meta token for user {$user->id}: " . $e->getMessage());
+                Log::error("Failed to decrypt Meta token", [
+                    'user_id' => $user->id,
+                    'workflow_id' => $workflow->id,
+                    'error' => $e->getMessage(),
+                ]);
             }
         }
-        // try {
-        //     $facebookAccessToken = $facebookToken ? $facebookToken->access_token : null;
-        // } catch (DecryptException $e) {
-        //     Log::warning("Failed to decrypt Facebook token for user {$workflow->user_id}: " . $e->getMessage());
-        // }
 
         $metaToken = $metaAccessToken;
         $accountId = $this->metaData['ad_account'];
@@ -135,7 +137,9 @@ class TriggerN8NPublishingJob implements ShouldQueue
                 'payload' => $payload,
                 'n8n_response' => $n8nResponse,
             ]);
+
             CheckN8NPublishStatusJob::dispatch($workflow->id);
+            
             if (isset($n8nResponse['error']) && $n8nResponse['error']) {
                 $workflow->update([
                     'error_message' => $n8nResponse['error'],
