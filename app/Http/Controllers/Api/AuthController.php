@@ -531,10 +531,12 @@ class AuthController extends BaseController
                 'email',
                 'public_profile',
                 'ads_read',
+                'ads_management',
                 'business_management',
                 'pages_read_engagement',
                 'pages_manage_ads',
                 'pages_show_list',
+                'pages_manage_metadata',
             ]),
             'state' => $statePayload,
         ];
@@ -569,8 +571,9 @@ class AuthController extends BaseController
             $email = $socialUser->getEmail();
             $name = $socialUser->getName();
             $accessToken = $socialUser->token;
-            //Ads Account
-            $adAccountsResponse = Http::withToken($accessToken)->get('https://graph.facebook.com/v23.0/me/adaccounts')->json();
+            // 1. Ads Account
+            $adAccountsResponse = Http::withToken($accessToken)
+            ->get('https://graph.facebook.com/v23.0/me/adaccounts?fields=id,name,account_status,business')->json();
             $adAccounts = $adAccountsResponse['data'] ?? [];
             $metaAdAccount = $adAccounts[0]['id'] ?? null;
             $allAdAccountIds = array_column($adAccounts, 'id');
@@ -578,14 +581,45 @@ class AuthController extends BaseController
                 'user_id' => $user->id,
                 'ad account response' => $adAccountsResponse
             ]);
-            // Fetch Page ID
-            $pagesResponse = Http::withToken($accessToken)->get('https://graph.facebook.com/v23.0/me/accounts')->json();
+            //2. Fetch Page ID
+            $pagesResponse = Http::withToken($accessToken)
+            ->get('https://graph.facebook.com/v23.0/me/accounts?fields=id,name,perms')->json();
             $pages = $pagesResponse['data'] ?? [];
             $pageId = $pages[0]['id'] ?? null;
             $allPageIds = array_column($pages, 'id');
             \Log::info('Meta pages Response', [
                 'user_id' => $user->id,
                 'pages response' => $pagesResponse
+            ]);
+
+            // 3. For each ad account, get linked pages
+            $accountsWithPages = [];
+
+            foreach ($adAccounts as $account) {
+                $accountId = $account['id'];
+                $ownedPagesResponse = Http::withToken($accessToken)
+                    ->get("https://graph.facebook.com/v23.0/{$accountId}/owned_pages?fields=id,name,perms")
+                    ->json();
+
+                $clientPagesResponse = Http::withToken($accessToken)
+                    ->get("https://graph.facebook.com/v23.0/{$accountId}/client_pages?fields=id,name,perms")
+                    ->json();
+
+                $linkedPages = array_merge(
+                    $ownedPagesResponse['data'] ?? [],
+                    $clientPagesResponse['data'] ?? []
+                );
+
+                $accountsWithPages[] = [
+                    'id' => $accountId,
+                    'name' => $account['name'] ?? '',
+                    'linked_pages' => $linkedPages,
+                ];
+            }
+
+            \Log::info('Meta Accounts With Linked Pages', [
+                'user_id' => $user->id,
+                'accounts_with_pages' => $accountsWithPages,
             ]);
 
             OauthConnection::updateOrCreate(
