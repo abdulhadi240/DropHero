@@ -40,11 +40,14 @@ class TriggerN8NPublishingJob implements ShouldQueue
 
         $user = $workflow->user;
 
-        $shopifyToken = $user->oauthConnections()->where('provider', 'shopify')->where('metadata->shop_domain', $this->shopifyDomain)
-            ->value('access_token');
+        $shopifyConnection = $user->oauthConnections()->where('provider', 'shopify')->where('metadata->shop_domain', $this->shopifyDomain)
+             ->first();
 
-        if (! $shopifyToken) {
-            $shopifyToken = optional($user->shopifyConnection)->access_token;
+        if ($shopifyConnection) {
+            $shopifyConnection->makeVisible(['access_token']); // unhide only for this instance
+            $shopifyToken = $shopifyConnection->access_token;
+        } else {
+            $shopifyToken = optional($user->shopifyConnection)->makeVisible(['access_token'])->access_token ?? null;
         }
         $shopifyAccessToken = null;
 
@@ -53,6 +56,7 @@ class TriggerN8NPublishingJob implements ShouldQueue
             Log::info($shopifyAccessToken ? 'Shopify token found' : 'Shopify token not found', [
                 'user_id' => $user->id,
                 'workflow_id' => $workflow->id,
+                'shopify_access_token' => $shopifyAccessToken ?? null, 
             ]);
         } catch (DecryptException $e) {
             Log::error("Failed to decrypt Shopify token", [
@@ -66,10 +70,12 @@ class TriggerN8NPublishingJob implements ShouldQueue
         $metaAccessToken = null;
         if ($metaConnection && $metaConnection->access_token) {
             try {
+                $metaConnection->makeVisible(['access_token']);
                 $metaAccessToken = $metaConnection->access_token;
                 Log::info($metaAccessToken ? 'Meta token found' : 'Meta token not found', [
                     'user_id' => $user->id,
                     'workflow_id' => $workflow->id,
+                    'meta_access_token' => $metaAccessToken ?? null, 
                 ]);
             } catch (DecryptException $e) {
                 Log::error("Failed to decrypt Meta token", [
