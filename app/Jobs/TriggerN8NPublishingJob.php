@@ -87,8 +87,11 @@ class TriggerN8NPublishingJob implements ShouldQueue
         }
 
         $metaToken = $metaAccessToken;
-        $accountId = $this->metaData['meta_ad_account'];
+        $accountIdWithPrefix = $this->metaData['meta_ad_account'];
         $pageId = $this->metaData['page_id'];
+
+        // remove "act_" prefix if present
+        $accountId = str_replace('act_', '',  $accountIdWithPrefix);
 
         $fbAdData = $workflow->fbAdData;
         $generated = $workflow->generated_content;

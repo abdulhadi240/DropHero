@@ -574,11 +574,19 @@ class AuthController extends BaseController
             $adAccounts = $adAccountsResponse['data'] ?? [];
             $metaAdAccount = $adAccounts[0]['id'] ?? null;
             $allAdAccountIds = array_column($adAccounts, 'id');
+            \Log::info('Meta ad account Response', [
+                'user_id' => $user->id,
+                'ad account response' => $adAccountsResponse
+            ]);
             // Fetch Page ID
             $pagesResponse = Http::withToken($accessToken)->get('https://graph.facebook.com/v23.0/me/accounts')->json();
             $pages = $pagesResponse['data'] ?? [];
             $pageId = $pages[0]['id'] ?? null;
             $allPageIds = array_column($pages, 'id');
+            \Log::info('Meta pages Response', [
+                'user_id' => $user->id,
+                'pages response' => $pagesResponse
+            ]);
 
             OauthConnection::updateOrCreate(
                 [
