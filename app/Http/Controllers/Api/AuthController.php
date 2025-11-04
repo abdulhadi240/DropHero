@@ -572,7 +572,7 @@ class AuthController extends BaseController
             $accessToken = $socialUser->token;
             // 1. Ads Account
             $adAccountsResponse = Http::withToken($accessToken)
-            ->get('https://graph.facebook.com/v23.0/me/adaccounts?fields=id,name,account_status,business')->json();
+            ->get('https://graph.facebook.com/v23.0/me/adaccounts?fields=id,account_id,name,account_status,business')->json();
             $adAccounts = $adAccountsResponse['data'] ?? [];
             $metaAdAccount = $adAccounts[0]['id'] ?? null;
             $allAdAccountIds = array_column($adAccounts, 'id');
@@ -582,7 +582,7 @@ class AuthController extends BaseController
             ]);
             //2. Fetch Page ID
             $pagesResponse = Http::withToken($accessToken)
-            ->get('https://graph.facebook.com/v23.0/me/accounts?fields=id,name,perms')->json();
+            ->get('https://graph.facebook.com/v23.0/me/accounts?fields=id,name,category,access_token')->json();
             $pages = $pagesResponse['data'] ?? [];
             $pageId = $pages[0]['id'] ?? null;
             $allPageIds = array_column($pages, 'id');
@@ -595,14 +595,13 @@ class AuthController extends BaseController
             $accountsWithPages = [];
 
             foreach ($adAccounts as $account) {
-                $accountId = $account['id'];
-                $prefixedId = str_starts_with($accountId, 'act_') ? $accountId : 'act_' . preg_replace('/\D/', '', $accountId);
+                $accountId = $account['account_id'];
                 $ownedPagesResponse = Http::withToken($accessToken)
-                    ->get("https://graph.facebook.com/v23.0/{$prefixedId}/owned_pages?fields=id,name,perms")
+                    ->get("https://graph.facebook.com/v23.0/{$accountId}/owned_pages?fields=id,name,category,access_token")
                     ->json();
 
                 $clientPagesResponse = Http::withToken($accessToken)
-                    ->get("https://graph.facebook.com/v23.0/{$prefixedId}/client_pages?fields=id,name,perms")
+                    ->get("https://graph.facebook.com/v23.0/{$accountId}/client_pages?fields=id,name,category,access_token")
                     ->json();
 
                 $linkedPages = array_merge(
@@ -619,8 +618,7 @@ class AuthController extends BaseController
 
             \Log::info('Meta Accounts With Linked Pages', [
                 'user_id' => $user->id,
-                'ad_accounts' => $adAccounts,
-                'pages' => $pages,
+                'meta ads accounts(linked)' => $adAccounts,
                 'accounts_with_pages' => $accountsWithPages,
             ]);
 
