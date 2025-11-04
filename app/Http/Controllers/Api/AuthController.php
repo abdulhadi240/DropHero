@@ -577,20 +577,29 @@ class AuthController extends BaseController
                 ->get('https://graph.facebook.com/v23.0/me/adaccounts?fields=id,account_id,name,account_status,business')->json();
             $adAccounts = $adAccountsResponse['data'] ?? [];
             $adAccountsMap = collect($adAccounts)->keyBy('id')->toArray();
-            \Log::info('Meta ad account Response', [
-                'user_id' => $user->id,
-                'ad account response' => $adAccountsResponse
-            ]);
+
+            // \Log::info('Meta ad account Response', [
+            //     'user_id' => $user->id,
+            //     'ad account response' => $adAccountsResponse
+            // ]);
 
             // STEP 4: Fetch all Pages linked to user
             $pagesResponse = Http::withToken($accessToken)
                 ->get('https://graph.facebook.com/v23.0/me/accounts?fields=id,name,category,access_token')->json();
             $pages = $pagesResponse['data'] ?? [];
+            // Encode access_token for security before saving
+            foreach ($pages as &$pg) {
+                if (isset($pg['access_token'])) {
+                    $pg['access_token'] = Crypt::encryptString($pg['access_token']);
+                }
+            }
+            unset($pg); // break reference
             $pagesMap = collect($pages)->keyBy('id')->toArray();
-            \Log::info('Meta pages Response', [
-                'user_id' => $user->id,
-                'pages response' => $pagesResponse
-            ]);
+
+            // \Log::info('Meta pages Response', [
+            //     'user_id' => $user->id,
+            //     'pages response' => $pagesResponse
+            // ]);
 
             // STEP 5: Fetch all Businesses with owned Ad Accounts & Pages
             $accountsWithPages = [];
@@ -617,10 +626,10 @@ class AuthController extends BaseController
                 ];
             }
 
-            \Log::info('Businesses with Ad Accounts and Pages', [
-                'user_id' => $user->id,
-                'businesses' => $accountsWithPages,
-            ]);
+            // \Log::info('Businesses with Ad Accounts and Pages', [
+            //     'user_id' => $user->id,
+            //     'businesses' => $accountsWithPages,
+            // ]);
 
             
             // STEP 6: Prepare Personal Accounts (ad accounts without a business)
@@ -628,8 +637,15 @@ class AuthController extends BaseController
                 return !isset($acc['business']['id']); // only personal (not linked to business)
             }));
 
-            // You could also attach all personal pages here (optional)
-            $personalPages = $pages; // or filter by some logic if needed
+            // Filter personal pages (exclude pages that belong to a business)
+            $businessPageIds = collect($accountsWithPages)
+                ->flatMap(fn($b) => collect($b['pages'])->pluck('id'))
+                ->unique()
+                ->toArray();
+
+            $personalPages = array_values(array_filter($pages, function ($pg) use ($businessPageIds) {
+                return !in_array($pg['id'], $businessPageIds);
+            }));
 
             $personalAccount = [
                 'ad_accounts' => $personalAdAccounts,
