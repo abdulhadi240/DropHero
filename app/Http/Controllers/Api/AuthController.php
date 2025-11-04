@@ -552,6 +552,7 @@ class AuthController extends BaseController
     {
         try 
         {
+            // STEP 1: Validate OAuth state and user
             $state = $request->input('state');
             $decodedState = json_decode(base64_decode($state), true);
 
@@ -564,53 +565,86 @@ class AuthController extends BaseController
 
             $callbackUrl = config('services.facebook.ads_redirect_uri', route('meta.ads.callback'));
 
+            // STEP 2: Retrieve Facebook user data
             $socialUser = Socialite::driver('facebook')->stateless()->redirectUrl($callbackUrl)->user();
-
             $facebookId = $socialUser->getId();
             $email = $socialUser->getEmail();
             $name = $socialUser->getName();
             $accessToken = $socialUser->token;
-            // 1. Ads Account
+
+            // STEP 3: Fetch all Ad Accounts (personal + business)
             $adAccountsResponse = Http::withToken($accessToken)
-            ->get('https://graph.facebook.com/v23.0/me/adaccounts?fields=id,account_id,name,account_status,business')->json();
+                ->get('https://graph.facebook.com/v23.0/me/adaccounts?fields=id,account_id,name,account_status,business')->json();
             $adAccounts = $adAccountsResponse['data'] ?? [];
-            $metaAdAccount = $adAccounts[0]['id'] ?? null;
-            $allAdAccountIds = array_column($adAccounts, 'id');
+            $adAccountsMap = collect($adAccounts)->keyBy('id')->toArray();
             \Log::info('Meta ad account Response', [
                 'user_id' => $user->id,
                 'ad account response' => $adAccountsResponse
             ]);
-            //2. Fetch Page ID
+
+            // STEP 4: Fetch all Pages linked to user
             $pagesResponse = Http::withToken($accessToken)
-            ->get('https://graph.facebook.com/v23.0/me/accounts?fields=id,name,category,access_token')->json();
+                ->get('https://graph.facebook.com/v23.0/me/accounts?fields=id,name,category,access_token')->json();
             $pages = $pagesResponse['data'] ?? [];
-            $pageId = $pages[0]['id'] ?? null;
-            $allPageIds = array_column($pages, 'id');
+            $pagesMap = collect($pages)->keyBy('id')->toArray();
             \Log::info('Meta pages Response', [
                 'user_id' => $user->id,
                 'pages response' => $pagesResponse
             ]);
 
-            // 3. For each ad account, get linked pages
+            // STEP 5: Fetch all Businesses with owned Ad Accounts & Pages
             $accountsWithPages = [];
-
-            // Get businesses connected to the user
             $businessesResponse = Http::withToken($accessToken)
-                ->get('https://graph.facebook.com/v23.0/me/businesses?fields=id,name,owned_ad_accounts{id,account_id,name,account_status},owned_pages{id,page_id,name,category,access_token}')
+                ->get('https://graph.facebook.com/v23.0/me/businesses?fields=id,name,owned_ad_accounts{id,account_id},owned_pages{id,name}')
                 ->json();
             foreach ($businessesResponse['data'] ?? [] as $business) {
+                $adAccountsFull = [];
+                foreach (($business['owned_ad_accounts']['data'] ?? []) as $acc) {
+                    $adAccountsFull[] = $adAccountsMap[$acc['id']] ?? $acc; // merge full details
+                }
+
+                // Expand pages with full details if available
+                $pagesFull = [];
+                foreach (($business['owned_pages']['data'] ?? []) as $pg) {
+                    $pagesFull[] = $pagesMap[$pg['id']] ?? $pg;
+                }
+
                 $accountsWithPages[] = [
                     'business_id' => $business['id'],
                     'business_name' => $business['name'],
-                    'ad_accounts' => $business['owned_ad_accounts']['data'] ?? [],
-                    'pages' => $business['owned_pages']['data'] ?? [],
+                    'ad_accounts' => $adAccountsFull,
+                    'pages' => $pagesFull,
                 ];
             }
 
-            \Log::info('✅ Businesses with Ad Accounts and Pages', [
+            \Log::info('Businesses with Ad Accounts and Pages', [
                 'user_id' => $user->id,
                 'businesses' => $accountsWithPages,
             ]);
+
+            
+            // STEP 6: Prepare Personal Accounts (ad accounts without a business)
+            $personalAdAccounts = array_values(array_filter($adAccounts, function ($acc) {
+                return !isset($acc['business']['id']); // only personal (not linked to business)
+            }));
+
+            // You could also attach all personal pages here (optional)
+            $personalPages = $pages; // or filter by some logic if needed
+
+            $personalAccount = [
+                'ad_accounts' => $personalAdAccounts,
+                'pages' => $personalPages,
+            ];
+
+            // STEP 7: Build metadata structure
+            $metaData = [
+                'email' => $email,
+                'name' => $name,
+                'avatar' => $socialUser->getAvatar(),
+                'user_provider_id' => $facebookId,
+                'personal_account' => $personalAccount,    
+                'businesses' => $accountsWithPages,
+            ];
 
             OauthConnection::updateOrCreate(
                 [
@@ -622,16 +656,7 @@ class AuthController extends BaseController
                     'access_token' => $accessToken,
                     'refresh_token' => $socialUser->refreshToken ?? null,
                     'expires_at' => null,
-                    'metadata' => [
-                        'email' => $email,
-                        'name' => $name,
-                        'avatar' => $socialUser->getAvatar(),
-                        'user_provider_id' => $facebookId,
-                        'meta_ad_account' => $metaAdAccount,
-                        'page_id' => $pageId,
-                        'all_ad_account_ids' => $allAdAccountIds,
-                        'all_page_ids' => $allPageIds,
-                    ],
+                    'metadata' => $metaData,
                 ]
             );
 
