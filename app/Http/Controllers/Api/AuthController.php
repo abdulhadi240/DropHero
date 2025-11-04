@@ -535,8 +535,7 @@ class AuthController extends BaseController
                 'business_management',
                 'pages_read_engagement',
                 'pages_manage_ads',
-                'pages_show_list',
-                'pages_manage_metadata',
+                'pages_show_list'
             ]),
             'state' => $statePayload,
         ];
@@ -597,12 +596,13 @@ class AuthController extends BaseController
 
             foreach ($adAccounts as $account) {
                 $accountId = $account['id'];
+                $prefixedId = str_starts_with($actId, 'act_') ? $actId : 'act_' . preg_replace('/\D/', '', $actId);
                 $ownedPagesResponse = Http::withToken($accessToken)
-                    ->get("https://graph.facebook.com/v23.0/{$accountId}/owned_pages?fields=id,name,perms")
+                    ->get("https://graph.facebook.com/v23.0/{$prefixedId}/owned_pages?fields=id,name,perms")
                     ->json();
 
                 $clientPagesResponse = Http::withToken($accessToken)
-                    ->get("https://graph.facebook.com/v23.0/{$accountId}/client_pages?fields=id,name,perms")
+                    ->get("https://graph.facebook.com/v23.0/{$prefixedId}/client_pages?fields=id,name,perms")
                     ->json();
 
                 $linkedPages = array_merge(
@@ -619,6 +619,8 @@ class AuthController extends BaseController
 
             \Log::info('Meta Accounts With Linked Pages', [
                 'user_id' => $user->id,
+                'ad_accounts' => $adAccounts,
+                'pages' => $pages,
                 'accounts_with_pages' => $accountsWithPages,
             ]);
 
