@@ -73,35 +73,94 @@ class UserController extends BaseController
     {
         $user = $request->user();
 
-        $facebookToken = OAuthConnection::where('user_id', $user->id)->whereIn('provider', ['facebook', 'meta_ad'])?->value('access_token');
-        // $facebookToken = config('meta.ad_token');
-        if(!$facebookToken) {
+        // Prefer meta_ad token, fallback to facebook token
+        $facebookToken = OAuthConnection::where('user_id', $user->id)
+            ->whereIn('provider', ['meta_ad', 'facebook'])
+            ->orderByRaw("FIELD(provider, 'meta_ad', 'facebook')") // prefer meta_ad
+            ->value('access_token');
+
+        if (!$facebookToken) {
             return response()->json([
-                'error' => 'Facebook Account Not Connected.'
+                'error' => 'Meta Account Not Connected.'
             ], 400);
         }
 
         try {
-            // Fetch pages from Facebook Graph API
-            $response = Http::get('https://graph.facebook.com/v23.0/me/accounts', [
-                'access_token' => $facebookToken
+            // STEP 1: Fetch Ad Accounts
+            $accountsResponse = Http::get('https://graph.facebook.com/v23.0/me/adaccounts', [
+                'fields' => 'id,account_id,name,business',
+                'access_token' => $facebookToken,
             ]);
 
-            if ($response->failed()) {
+            if ($accountsResponse->failed()) {
                 return response()->json([
-                    'error' => 'Failed to fetch Facebook pages.',
-                    'details' => $response->json()
+                    'error' => 'Failed to fetch Ad Accounts.',
+                    'details' => $accountsResponse->json()
                 ], 500);
             }
 
-            $pages = $response->json()['data'] ?? [];
+            $adAccounts = $accountsResponse->json()['data'] ?? [];
 
-            // Remove access_token from each page
-            $pages = collect($pages)->map(function ($page) {
-                unset($page['access_token']);
-                return $page;
-            })->values()->all();
-            return $this->successResponse( $pages ,'User Facebook Pages Fetched Successfully', 200);
+            // STEP 2: Fetch Pages
+            $pagesResponse = Http::get('https://graph.facebook.com/v23.0/me/accounts', [
+                'fields' => 'id,name,business',
+                'access_token' => $facebookToken,
+            ]);
+
+            if ($pagesResponse->failed()) {
+                return response()->json([
+                    'error' => 'Failed to fetch Facebook Pages.',
+                    'details' => $pagesResponse->json()
+                ], 500);
+            }
+
+            $pages = $pagesResponse->json()['data'] ?? [];
+
+            // STEP 3: Group pages by business (if they belong to a business)
+            $businessPages = [];
+            $personalPages = [];
+
+            foreach ($pages as $page) {
+                // Business pages (linked to a business)
+                if (isset($page['business']['id'])) {
+                    $businessPages[$page['business']['id']][] = [
+                        'id' => $page['id'],
+                        'name' => $page['name'],
+                    ];
+                } else {
+                    // Personal page
+                    $personalPages[] = [
+                        'id' => $page['id'],
+                        'name' => $page['name'],
+                    ];
+                }
+            }
+
+            // STEP 4: Attach pages to each ad account
+            $structuredAccounts = [];
+
+            foreach ($adAccounts as $acc) {
+                $businessId = $acc['business']['id'] ?? null;
+
+                $structuredAccounts[] = [
+                    'account_id' => $acc['account_id'],
+                    'account_name' => $acc['name'],
+                    'pages' => $businessId && isset($businessPages[$businessId])
+                        ? $businessPages[$businessId]
+                        : ($businessId ? [] : $personalPages),
+                ];
+            }
+
+            // STEP 5: Add fallback if user has only personal pages and no ad accounts
+            if (empty($structuredAccounts) && !empty($personalPages)) {
+                $structuredAccounts[] = [
+                    'account_id' => 'personal',
+                    'account_name' => 'Personal Account',
+                    'pages' => $personalPages,
+                ];
+            }
+
+            return $this->successResponse($structuredAccounts, 'User Meta Pages and Ad Accounts fetched successfully', 200);
 
         } catch (\Exception $e) {
             return response()->json([
