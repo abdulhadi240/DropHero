@@ -594,48 +594,20 @@ class AuthController extends BaseController
             // 3. For each ad account, get linked pages
             $accountsWithPages = [];
 
-            // Step 1: Get businesses connected to the user
+            // Get businesses connected to the user
             $businessesResponse = Http::withToken($accessToken)
-                ->get('https://graph.facebook.com/v23.0/me/businesses?fields=id,name')
+                ->get('https://graph.facebook.com/v23.0/me/businesses?fields=id,name,owned_ad_accounts{id,account_id,name,account_status},owned_pages{id,page_id,name,category,access_token}')
                 ->json();
-
             foreach ($businessesResponse['data'] ?? [] as $business) {
-                $businessId = $business['id'];
-                $businessName = $business['name'];
-
-                // Step 2: Get ad accounts under this business
-                $adAccountsResponse = Http::withToken($accessToken)
-                    ->get("https://graph.facebook.com/v23.0/{$businessId}/adaccounts?fields=id,name,account_status")
-                    ->json();
-
-                if (isset($adAccountsResponse['error'])) {
-                    \Log::error('Error fetching ad accounts', [
-                        'business_id' => $businessId,
-                        'error' => $adAccountsResponse['error']
-                    ]);
-                }
-
-                // Step 3: Get pages owned by this business
-                $ownedPagesResponse = Http::withToken($accessToken)
-                    ->get("https://graph.facebook.com/v23.0/{$businessId}/owned_pages?fields=id,name,category,access_token")
-                    ->json();
-
-                if (isset($adAccountsResponse['error'])) {
-                    \Log::error('Error fetching owned paged', [
-                        'business_id' => $businessId,
-                        'error' => $ownedPagesResponse['error']
-                    ]);
-                }
-
                 $accountsWithPages[] = [
-                    'business_id' => $businessId,
-                    'business_name' => $businessName,
-                    'ad_accounts' => $adAccountsResponse['data'] ?? [],
-                    'pages' => $ownedPagesResponse['data'] ?? [],
+                    'business_id' => $business['id'],
+                    'business_name' => $business['name'],
+                    'ad_accounts' => $business['owned_ad_accounts']['data'] ?? [],
+                    'pages' => $business['owned_pages']['data'] ?? [],
                 ];
             }
 
-            \Log::info('Meta Businesses With Ad Accounts and Pages', [
+            \Log::info('✅ Businesses with Ad Accounts and Pages', [
                 'user_id' => $user->id,
                 'businesses' => $accountsWithPages,
             ]);
