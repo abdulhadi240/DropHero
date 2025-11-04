@@ -594,32 +594,50 @@ class AuthController extends BaseController
             // 3. For each ad account, get linked pages
             $accountsWithPages = [];
 
-            foreach ($adAccounts as $account) {
-                $accountId = $account['id'];
+            // Step 1: Get businesses connected to the user
+            $businessesResponse = Http::withToken($accessToken)
+                ->get('https://graph.facebook.com/v23.0/me/businesses?fields=id,name')
+                ->json();
+
+            foreach ($businessesResponse['data'] ?? [] as $business) {
+                $businessId = $business['id'];
+                $businessName = $business['name'];
+
+                // Step 2: Get ad accounts under this business
+                $adAccountsResponse = Http::withToken($accessToken)
+                    ->get("https://graph.facebook.com/v23.0/{$businessId}/adaccounts?fields=id,name,account_status")
+                    ->json();
+
+                if (isset($adAccountsResponse['error'])) {
+                    \Log::error('Error fetching ad accounts', [
+                        'business_id' => $businessId,
+                        'error' => $adAccountsResponse['error']
+                    ]);
+                }
+
+                // Step 3: Get pages owned by this business
                 $ownedPagesResponse = Http::withToken($accessToken)
-                    ->get("https://graph.facebook.com/v23.0/{$accountId}/owned_pages?fields=id,name,category,access_token")
+                    ->get("https://graph.facebook.com/v23.0/{$businessId}/owned_pages?fields=id,name,category,access_token")
                     ->json();
 
-                $clientPagesResponse = Http::withToken($accessToken)
-                    ->get("https://graph.facebook.com/v23.0/{$accountId}/client_pages?fields=id,name,category,access_token")
-                    ->json();
-
-                $linkedPages = array_merge(
-                    $ownedPagesResponse['data'] ?? [],
-                    $clientPagesResponse['data'] ?? []
-                );
+                if (isset($adAccountsResponse['error'])) {
+                    \Log::error('Error fetching owned paged', [
+                        'business_id' => $businessId,
+                        'error' => $ownedPagesResponse['error']
+                    ]);
+                }
 
                 $accountsWithPages[] = [
-                    'id' => $accountId,
-                    'name' => $account['name'] ?? '',
-                    'linked_pages' => $linkedPages,
+                    'business_id' => $businessId,
+                    'business_name' => $businessName,
+                    'ad_accounts' => $adAccountsResponse['data'] ?? [],
+                    'pages' => $ownedPagesResponse['data'] ?? [],
                 ];
             }
 
-            \Log::info('Meta Accounts With Linked Pages', [
+            \Log::info('Meta Businesses With Ad Accounts and Pages', [
                 'user_id' => $user->id,
-                'meta ads accounts(linked)' => $adAccounts,
-                'accounts_with_pages' => $accountsWithPages,
+                'businesses' => $accountsWithPages,
             ]);
 
             OauthConnection::updateOrCreate(
