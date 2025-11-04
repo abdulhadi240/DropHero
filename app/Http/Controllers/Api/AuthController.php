@@ -596,7 +596,7 @@ class AuthController extends BaseController
 
             foreach ($adAccounts as $account) {
                 $accountId = $account['id'];
-                $prefixedId = str_starts_with($actId, 'act_') ? $actId : 'act_' . preg_replace('/\D/', '', $actId);
+                $prefixedId = str_starts_with($accountId, 'act_') ? $accountId : 'act_' . preg_replace('/\D/', '', $accountId);
                 $ownedPagesResponse = Http::withToken($accessToken)
                     ->get("https://graph.facebook.com/v23.0/{$prefixedId}/owned_pages?fields=id,name,perms")
                     ->json();
