@@ -595,7 +595,7 @@ class AuthController extends BaseController
             $accountsWithPages = [];
 
             foreach ($adAccounts as $account) {
-                $accountId = $account['account_id'];
+                $accountId = $account['id'];
                 $ownedPagesResponse = Http::withToken($accessToken)
                     ->get("https://graph.facebook.com/v23.0/{$accountId}/owned_pages?fields=id,name,category,access_token")
                     ->json();
