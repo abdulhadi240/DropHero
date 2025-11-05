@@ -10,6 +10,7 @@ use Laravel\Nova\Fields\Password;
 use Laravel\Nova\Fields\Text;
 use Laravel\Nova\Fields\Number;
 use Laravel\Nova\Fields\Boolean;
+use Laravel\Nova\Fields\Image;
 use Laravel\Nova\Fields\DateTime;
 use Laravel\Nova\Fields\HasMany;
 use Laravel\Nova\Fields\BelongsTo;
@@ -65,6 +66,17 @@ class User extends Resource
                 ->rules('required', 'email', 'max:254')
                 ->creationRules('unique:users,email')
                 ->updateRules('unique:users,email,{{resourceId}}'),
+
+            Image::make('Profile Image', 'image')
+                    ->disk('public')->path('user_images')
+                    ->thumbnail(function ($value, $disk) {
+                        return $value ? asset('storage/' . $value) : null;
+                    })
+                    ->preview(function ($value, $disk) {
+                        return $value ? asset('storage/' . $value) : null;
+                    })
+                    ->hideFromIndex(), // show only in detail/edit view
+
 
             Password::make('Password')
                 ->onlyOnForms()
