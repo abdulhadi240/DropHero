@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Storage;
 use Session;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 
 class AuthController extends BaseController
 {
@@ -145,6 +146,13 @@ class AuthController extends BaseController
     {
         try {
 
+            // Log start
+            Log::info('Forgot password request received', [
+                'email' => $request->email,
+                'ip' => $request->ip(),
+                'agent' => $request->userAgent()
+            ]);
+
             if (
                 empty(config('mail.mailers.smtp.username')) ||
                 empty(config('mail.mailers.smtp.password')) ||
@@ -174,6 +182,13 @@ class AuthController extends BaseController
             RateLimiter::hit($key, $decayMinutes * 60);
 
             $status = Password::sendResetLink($request->only('email'));
+
+            // Log status from Laravel
+            Log::info('Password::sendResetLink result', [
+                'email' => $email,
+                'status' => $status
+            ]);
+
             if ($status === Password::RESET_LINK_SENT) {
                 return $this->successResponse(null, 'Password Reset Link Sent To Your Email');
             }
@@ -192,6 +207,12 @@ class AuthController extends BaseController
         $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
         $token = urlencode($request->query('token'));
         $email = urlencode($request->query('email'));
+
+        Log::info('Redirecting to frontend reset screen', [
+            'token_received_from_laravel' => $token,
+            'email' => $email,
+            'redirect_url' => "{$frontendUrl}/reset-password?token={$token}&email={$email}"
+        ]);
         return redirect()->away("{$frontendUrl}/reset-password?token={$token}&email={$email}");
     }
 
@@ -201,6 +222,12 @@ class AuthController extends BaseController
     public function resetPassword(Request $request)
     {
         try {
+
+            Log::info('Password reset attempt', [
+                'email' => $request->email,
+                'token_sent_from_frontend' => $request->token
+            ]);
+
             $request->validate([
                 'token' => 'required',
                 'email' => 'required|email|exists:users,email',
@@ -216,6 +243,11 @@ class AuthController extends BaseController
                 }
             );
             RateLimiter::clear('password-reset:' . Str::lower($request->email));
+
+            Log::info('Password reset process result', [
+                'email' => $request->email,
+                'status' => $status
+            ]);
             return $status === Password::PASSWORD_RESET
                 ? $this->successResponse(null, 'Password Has Been Reset Successfully.')
                 : $this->serverErrorResponse('Invalid Token or Email');
