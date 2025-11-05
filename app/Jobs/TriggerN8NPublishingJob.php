@@ -86,6 +86,13 @@ class TriggerN8NPublishingJob implements ShouldQueue
 
         $metaToken = $metaAccessToken;
         $config = $workflow->configuration ?? [];
+
+        Log::info('Meta config loaded for publishing job', [
+            'workflow_id' => $workflow->id,
+            'config' => $config,
+            'meta_ad_account_raw' => $config['meta_ad_account'] ?? null,
+            'meta_page_id_raw' => $config['meta_page_id'] ?? null,
+        ]);
         
         $fbAdData = $workflow->fbAdData;
         $generated = $workflow->generated_content;
