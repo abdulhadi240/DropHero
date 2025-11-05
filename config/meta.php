@@ -5,4 +5,5 @@ return [
     'page_id' => env('META_PAGE_ID'),
     'shopify_token' => env('SHOPIFY_TOKEN'),
     'shopify_url' => env('SHOPIFY_URL'),
+    'pixel_id' => env('META_PIXEL_ID', ''),
 ];
