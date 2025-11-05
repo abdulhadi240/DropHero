@@ -74,8 +74,7 @@ class UserController extends BaseController
         $user = $request->user();
 
         // Prefer meta_ad token, fallback to facebook token
-        $facebookToken = OAuthConnection::where('user_id', $user->id)
-            ->whereIn('provider', ['meta_ad', 'facebook'])
+        $facebookToken = OAuthConnection::where('user_id', $user->id)->whereIn('provider', ['meta_ad', 'facebook'])
             ->orderByRaw("FIELD(provider, 'meta_ad', 'facebook')") // prefer meta_ad
             ->value('access_token');
 
@@ -142,13 +141,18 @@ class UserController extends BaseController
             foreach ($adAccounts as $acc) {
                 $businessId = $acc['business']['id'] ?? null;
 
-                $structuredAccounts[] = [
-                    'account_id' => $acc['account_id'],
-                    'account_name' => $acc['name'],
-                    'pages' => $businessId && isset($businessPages[$businessId])
-                        ? $businessPages[$businessId]
-                        : ($businessId ? [] : $personalPages),
-                ];
+                $pagesForAccount = $businessId && isset($businessPages[$businessId])
+                    ? $businessPages[$businessId]
+                    : ($businessId ? [] : $personalPages);
+
+                // Only include accounts that have pages
+                if (!empty($pagesForAccount)) {
+                    $structuredAccounts[] = [
+                        'account_id' => $acc['account_id'],
+                        'account_name' => $acc['name'],
+                        'pages' => $pagesForAccount,
+                    ];
+                }
             }
 
             // STEP 5: Add fallback if user has only personal pages and no ad accounts
