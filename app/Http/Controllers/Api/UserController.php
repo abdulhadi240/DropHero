@@ -31,11 +31,11 @@ class UserController extends BaseController
         if ($request->hasFile('image')) {
 
             // Log file received
-            \Log::info('User updating profile image', [
-                'user_id' => $user->id,
-                'original_filename' => $request->file('image')->getClientOriginalName(),
-                'mime_type' => $request->file('image')->getMimeType(),
-            ]);
+            // \Log::info('User updating profile image', [
+            //     'user_id' => $user->id,
+            //     'original_filename' => $request->file('image')->getClientOriginalName(),
+            //     'mime_type' => $request->file('image')->getMimeType(),
+            // ]);
             // Remove old image if it exists
             if (!empty($user->image)) {
                 Storage::disk('public')->delete($user->image);
@@ -44,12 +44,12 @@ class UserController extends BaseController
             $path = $request->file('image')->store('user_images', 'public');
             $user->image = $path;
 
-            \Log::info('New image uploaded', [
-                'user_id' => $user->id,
-                'stored_path' => $path,
-                'public_url' => asset('storage/'.$path),
-                'disk_root' => Storage::disk('public')->path(''),
-            ]);
+            // \Log::info('New image uploaded', [
+            //     'user_id' => $user->id,
+            //     'stored_path' => $path,
+            //     'public_url' => asset('storage/'.$path),
+            //     'disk_root' => Storage::disk('public')->path(''),
+            // ]);
         }
 
         // Handle password update (only if provided)
