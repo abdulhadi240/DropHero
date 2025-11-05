@@ -51,11 +51,11 @@ class TriggerN8NPublishingJob implements ShouldQueue
 
         try {
            $shopifyAccessToken = $shopifyToken;
-            Log::info($shopifyAccessToken ? 'Shopify token found' : 'Shopify token not found', [
-                'user_id' => $user->id,
-                'workflow_id' => $workflow->id,
-                'shopify_access_token' => $shopifyAccessToken ?? null, 
-            ]);
+            // Log::info($shopifyAccessToken ? 'Shopify token found' : 'Shopify token not found', [
+            //     'user_id' => $user->id,
+            //     'workflow_id' => $workflow->id,
+            //     'shopify_access_token' => $shopifyAccessToken ?? null, 
+            // ]);
         } catch (DecryptException $e) {
             Log::error("Failed to decrypt Shopify token", [
                 'user_id' => $user->id,
@@ -70,11 +70,11 @@ class TriggerN8NPublishingJob implements ShouldQueue
             try {
                 $metaConnection->makeVisible(['access_token']);
                 $metaAccessToken = $metaConnection->access_token;
-                Log::info($metaAccessToken ? 'Meta token found' : 'Meta token not found', [
-                    'user_id' => $user->id,
-                    'workflow_id' => $workflow->id,
-                    'meta_access_token' => $metaAccessToken ?? null, 
-                ]);
+                // Log::info($metaAccessToken ? 'Meta token found' : 'Meta token not found', [
+                //     'user_id' => $user->id,
+                //     'workflow_id' => $workflow->id,
+                //     'meta_access_token' => $metaAccessToken ?? null, 
+                // ]);
             } catch (DecryptException $e) {
                 Log::error("Failed to decrypt Meta token", [
                     'user_id' => $user->id,
@@ -86,6 +86,7 @@ class TriggerN8NPublishingJob implements ShouldQueue
 
         $metaToken = $metaAccessToken;
         $config = $workflow->configuration ?? [];
+        $pixelId = config('meta.pixel_id', '');
 
         Log::info('Meta config loaded for publishing job', [
             'workflow_id' => $workflow->id,
@@ -132,9 +133,7 @@ class TriggerN8NPublishingJob implements ShouldQueue
                 'ACT ID' => $config['meta_ad_account'],
                 'PAGE ID' => $config['meta_page_id'],
                 'RUN ID' => $workflow->id,
-                // 'FACEBOOK ACCESS TOKEN' => $facebookAccessToken,
-                // 'ACT ID' => $workflow->configuration['meta_ad_account'] ?? null,
-                // 'PAGE ID' =>$fbAdData->advertiser_name $workflow->configuration['page_id'] ?? null,
+                'PIXEL_ID' => $pixelId,
             ]
         ];
         $payload = $this->nullsToEmptyStrings($payload);
