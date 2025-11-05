@@ -256,11 +256,15 @@ class FbAdDataController extends BaseController
             $validated = $request->validate([
                 'meta_connection_id'   => 'required|integer|exists:oauth_connections,id',
                 'shopify_connection_id' => 'required|integer|exists:oauth_connections,id',
+                "account_id" => 'required|numeric',
+                "page_id" => 'required|numeric',
             ], [
                 'meta_connection_id.required'   => 'Meta Ads connection is required.',
                 'meta_connection_id.exists'     => 'Selected Meta Ads connection does not exist.',
                 'shopify_connection_id.required' => 'Shopify connection is required.',
                 'shopify_connection_id.exists'   => 'Selected Shopify connection does not exist.',
+                'account_id.required'             => 'Meta Ad Account is required.',
+                'page_id.required'                => 'Meta Page is required.',
             ]);
 
             $hasMeta = $user->oauthConnections()->where('id', $validated['meta_connection_id'])->exists();
@@ -304,17 +308,23 @@ class FbAdDataController extends BaseController
             $metaConnection = $user->oauthConnections()->where('provider', 'meta_ad')
                                 ->where('id', $validated['meta_connection_id'])->firstOrFail();
 
-                $metaData = $metaConnection->metadata ?? [];
+            $metaData = $metaConnection->metadata ?? [];
+            // ---- Extract Pages ----
+            $pages = collect($metaData['businesses'] ?? [])->pluck('pages')->flatten(1)->pluck('id')
+                    ->merge(collect($metaData['personal_account']['pages'] ?? [])->pluck('id'))->toArray();
 
-                $selectedMeta = [
-                    'page_id'    => $metaData['page_id'] ?? null,
-                    'meta_ad_account' => $metaData['meta_ad_account'] ?? null,
-                ];
+            // ---- Extract Ad Accounts ----
+            $adAccounts = collect($metaData['businesses'] ?? [])->pluck('ad_accounts')->flatten(1)->pluck('account_id')
+                ->merge(collect($metaData['personal_account']['ad_accounts'] ?? [])->pluck('account_id'))->toArray();
 
-                if (empty($selectedMeta['page_id']) || empty($selectedMeta['meta_ad_account'])) {
-                    return $this->validationErrorResponse([], 'Meta Ads connection is missing required page or ad account details.');
-                }
+            // ---- Validate FE-selected IDs ----
+            if (! in_array($validated['page_id'], $pages)) {
+                return $this->validationErrorResponse([], 'Selected Page does not belong to your connected Meta account.');
+            }
 
+            if (! in_array($validated['account_id'], $adAccounts)) {
+                return $this->validationErrorResponse([], 'Selected Ad Account does not belong to your connected Meta account.');
+            }
 
             //  5. Update workflow
             $workflow->update([
@@ -322,13 +332,13 @@ class FbAdDataController extends BaseController
                 'status' => 'processing',
                 'configuration' => array_merge($workflow->configuration ?? [], [
                     'shopify_store' =>  $shopifyDomain,
-                    'meta_ad_account' =>  $selectedMeta['meta_ad_account'],
-                    'meta_page_id' => $selectedMeta['page_id'],
+                    'meta_ad_account' =>  $validated['account_id'],
+                    'meta_page_id' => $validated['page_id'],
                 ])
             ]);
 
             // 6. Dispatch job to handle n8n publishing and polling
-            TriggerN8NPublishingJob::dispatch($workflow->id, $shopifyDomain, $selectedMeta);
+            TriggerN8NPublishingJob::dispatch($workflow->id, $shopifyDomain);
             // 7. Respond success
             return $this->successResponse([
                 'workflow_id' => $workflow->id,

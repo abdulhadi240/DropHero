@@ -20,13 +20,11 @@ class TriggerN8NPublishingJob implements ShouldQueue
 
     public $workflowId;
     public $shopifyDomain;
-    public $metaData;
 
-    public function __construct($workflowId, $shopifyDomain, array $metaData = [])
+    public function __construct($workflowId, $shopifyDomain)
     {
         $this->workflowId = $workflowId;
         $this->shopifyDomain = $shopifyDomain;
-        $this->metaData = $metaData;
     }
 
     public function handle()
@@ -87,12 +85,8 @@ class TriggerN8NPublishingJob implements ShouldQueue
         }
 
         $metaToken = $metaAccessToken;
-        $accountIdWithPrefix = $this->metaData['meta_ad_account'];
-        $pageId = $this->metaData['page_id'];
-
-        // remove "act_" prefix if present
-        $accountId = str_replace('act_', '',  $accountIdWithPrefix);
-
+        $config = $workflow->configuration ?? [];
+        
         $fbAdData = $workflow->fbAdData;
         $generated = $workflow->generated_content;
         $shopify = $generated['shopify'] ?? [];
@@ -128,8 +122,8 @@ class TriggerN8NPublishingJob implements ShouldQueue
 
                 'IMAGE AD'=> "TRUE",
                 'FACEBOOK ACCESS TOKEN' => $metaToken,
-                'ACT ID' => $accountId,
-                'PAGE ID' => $pageId,
+                'ACT ID' => $config->meta_ad_account,
+                'PAGE ID' => $config->meta_page_id,
                 'RUN ID' => $workflow->id,
                 // 'FACEBOOK ACCESS TOKEN' => $facebookAccessToken,
                 // 'ACT ID' => $workflow->configuration['meta_ad_account'] ?? null,
