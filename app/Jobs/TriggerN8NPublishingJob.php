@@ -122,8 +122,8 @@ class TriggerN8NPublishingJob implements ShouldQueue
 
                 'IMAGE AD'=> "TRUE",
                 'FACEBOOK ACCESS TOKEN' => $metaToken,
-                'ACT ID' => $config->meta_ad_account,
-                'PAGE ID' => $config->meta_page_id,
+                'ACT ID' => $config['meta_ad_account'],
+                'PAGE ID' => $config['meta_page_id'],
                 'RUN ID' => $workflow->id,
                 // 'FACEBOOK ACCESS TOKEN' => $facebookAccessToken,
                 // 'ACT ID' => $workflow->configuration['meta_ad_account'] ?? null,
