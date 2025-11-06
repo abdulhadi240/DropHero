@@ -657,7 +657,7 @@ class AuthController extends BaseController
 
                     // ✅ Fetch Pixels for this Ad Account
                     $pixelsResponse = Http::withToken($accessToken)
-                        ->get("https://graph.facebook.com/v23.0/{$accountId}/adspixels?fields=id,name")
+                        ->get("https://graph.facebook.com/v23.0/act_{$accountId}/adspixels?fields=id,name")
                         ->json();
 
                     $pixels = $pixelsResponse['data'] ?? [];
