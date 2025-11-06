@@ -636,7 +636,7 @@ class AuthController extends BaseController
             // STEP 5: Fetch all Businesses with owned Ad Accounts &  + Pixles
             $accountsWithPages = [];
             $businessesResponse = Http::withToken($accessToken)
-                ->get('https://graph.facebook.com/v23.0/me/businesses?fields=id,name,owned_ad_accounts{id,account_id},owned_pages{id,name}')
+                ->get('https://graph.facebook.com/v23.0/me/businesses?fields=id,name,owned_ad_accounts{id,account_id,name},owned_pages{id,name}')
                 ->json();
                     foreach ($businessesResponse['data'] ?? [] as $business) {
                         $adAccountsFull = [];
