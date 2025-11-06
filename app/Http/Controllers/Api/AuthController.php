@@ -659,6 +659,13 @@ class AuthController extends BaseController
 
                     $pixels = $pixelsResponse['data'] ?? [];
 
+                     \Log::info('Pixel lookup result(ad account)', [
+                        'user_id' => $user->id,
+                        'business_id' => $business['id'],
+                        'ad_account' => $accountId,
+                        'pixels' => $pixels,
+                    ]);
+
                     // 2️ If no pixels → fetch pixels owned at business level
                     if (empty($pixels)) {
                         $businessPixelsResponse = Http::withToken($accessToken)
@@ -666,14 +673,13 @@ class AuthController extends BaseController
                             ->json();
 
                         $pixels = $businessPixelsResponse['data'] ?? [];
+                        \Log::info('Pixel lookup result(bussiness)', [
+                            'user_id' => $user->id,
+                            'business_id' => $business['id'],
+                            'ad_account' => $accountId,
+                            'pixels' => $pixels,
+                        ]);
                     }
-
-                    \Log::info('Pixel lookup result', [
-                        'user_id' => $user->id,
-                        'business_id' => $business['id'],
-                        'ad_account' => $accountId,
-                        'pixels' => $pixels,
-                    ]);
 
                     $businessAdAccounts[] = [
                         'id'        => $accountId,
