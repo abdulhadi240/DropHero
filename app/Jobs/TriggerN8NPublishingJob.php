@@ -86,7 +86,44 @@ class TriggerN8NPublishingJob implements ShouldQueue
 
         $metaToken = $metaAccessToken;
         $config = $workflow->configuration ?? [];
-        $pixelId = config('meta.pixel_id', '');
+        $metaMetadata = $metaConnection->metadata ?? [];
+        $selectedAdAccount = $config['meta_ad_account'] ?? null;
+        $pixelId = null;
+
+        Log::info('Looking up Pixel for Ad Account', [
+            'workflow_id' => $workflow->id,
+            'selected_ad_account' => $selectedAdAccount,
+            'meta_metadata' => $metaMetadata,
+        ]);
+
+        if (!empty($metaMetadata['businesses']) && $selectedAdAccount) {
+            foreach ($metaMetadata['businesses'] as $business) {
+                foreach ($business['ad_accounts'] as $adAcc) {
+                    if ($adAcc['id'] === $selectedAdAccount) {
+
+                        Log::info('Matched Ad Account in Business Metadata', [
+                            'workflow_id' => $workflow->id,
+                            'matched_account' => $adAcc,
+                        ]);
+                        $pixelId = $adAcc['pixels'][0]['id'] ?? null;
+
+                        Log::info('Pixel Lookup Result', [
+                            'workflow_id' => $workflow->id,
+                            'pixel_id_found' => $pixelId,
+                            'pixels_list' => $adAcc['pixels'] ?? [],
+                        ]);
+                        break 2; // stop looping once found
+                    }
+                }
+            }
+        }
+
+        // If pixel does not exist, return empty string instead of null
+        $pixelId = $pixelId ?? '';
+        Log::info('Final Pixel ID for Publish Step', [
+            'workflow_id' => $workflow->id,
+            'pixel_id' => $pixelId,
+        ]);
 
         Log::info('Meta config loaded for publishing job', [
             'workflow_id' => $workflow->id,
