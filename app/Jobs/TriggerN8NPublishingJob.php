@@ -99,7 +99,7 @@ class TriggerN8NPublishingJob implements ShouldQueue
         if (!empty($metaMetadata['businesses']) && $selectedAdAccount) {
             foreach ($metaMetadata['businesses'] as $business) {
                 foreach ($business['ad_accounts'] as $adAcc) {
-                    if ($adAcc['id'] === $selectedAdAccount) {
+                    if ($adAcc['id'] === $selectedAdAccount || $adAcc['account_id'] === $selectedAdAccount){
 
                         Log::info('Matched Ad Account in Business Metadata', [
                             'workflow_id' => $workflow->id,
