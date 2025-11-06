@@ -638,48 +638,62 @@ class AuthController extends BaseController
             $businessesResponse = Http::withToken($accessToken)
                 ->get('https://graph.facebook.com/v23.0/me/businesses?fields=id,name,owned_ad_accounts{id,account_id},owned_pages{id,name}')
                 ->json();
-                foreach ($businessesResponse['data'] ?? [] as $business) {
-                    $adAccountsFull = [];
+                    foreach ($businessesResponse['data'] ?? [] as $business) {
+                        $adAccountsFull = [];
+                        foreach (($business['owned_ad_accounts']['data'] ?? []) as $acc) {
+                            $adAccountsFull[] = $adAccountsMap[$acc['id']] ?? $acc; // merge full details
+                        }
+
+                        // Expand pages with full details if available
+                        $pagesFull = [];
+                        foreach (($business['owned_pages']['data'] ?? []) as $pg) {
+                            $pagesFull[] = $pagesMap[$pg['id']] ?? $pg;
+                        }foreach ($businessesResponse['data'] ?? [] as $business) {
+
+                    $businessAdAccounts = [];
+
                     foreach (($business['owned_ad_accounts']['data'] ?? []) as $acc) {
-                        $adAccountsFull[] = $adAccountsMap[$acc['id']] ?? $acc; // merge full details
+                        $accountId = $acc['id']; // act_XXXXXX
+
+                        // 1) Try: Pixels directly linked to ad account
+                        $pixelsResponse = Http::withToken($accessToken)
+                            ->get("https://graph.facebook.com/v23.0/{$accountId}/adspixels?fields=id,name")
+                            ->json();
+
+                        $pixels = $pixelsResponse['data'] ?? [];
+
+                        \Log::info('Pixels Response (account)', [
+                            'user_id' => $user->id,
+                            'pixels response' => $pixels
+                        ]);
+
+                        // 2) If EMPTY → Fetch Business-owned Pixels
+                        if (empty($pixels)) {
+                            $businessPixelsResponse = Http::withToken($accessToken)
+                                ->get("https://graph.facebook.com/v23.0/{$business['id']}/pixels?fields=id,name")
+                                ->json();
+
+                            $pixels = $businessPixelsResponse['data'] ?? [];
+                        }
+
+                        \Log::info('Pixels Response (business)', [
+                            'user_id' => $user->id,
+                            'pixels response' => $pixels
+                        ]);
+
+                        $businessAdAccounts[] = [
+                            'id'        => $accountId,
+                            'name'      => $acc['name'] ?? null,
+                            'account_id'=> $acc['account_id'] ?? null,
+                            'pixels'    => $pixels
+                        ];
                     }
 
-                    // Expand pages with full details if available
-                    $pagesFull = [];
+                    $businessPages = [];
                     foreach (($business['owned_pages']['data'] ?? []) as $pg) {
-                        $pagesFull[] = $pagesMap[$pg['id']] ?? $pg;
-                    }foreach ($businessesResponse['data'] ?? [] as $business) {
-
-                $businessAdAccounts = [];
-
-                foreach (($business['owned_ad_accounts']['data'] ?? []) as $acc) {
-                    $accountId = $acc['id']; // act_XXXXXX
-
-                    // ✅ Fetch Pixels for this Ad Account
-                    $pixelsResponse = Http::withToken($accessToken)
-                        ->get("https://graph.facebook.com/v23.0/act_{$accountId}/adspixels?fields=id,name")
-                        ->json();
-
-                    $pixels = $pixelsResponse['data'] ?? [];
-
-                     \Log::info('Pixels Response', [
-                        'user_id' => $user->id,
-                        'pixels response' => $pixelsResponse
-                    ]);
-
-                    $businessAdAccounts[] = [
-                        'id'        => $accountId,
-                        'name'      => $acc['name'] ?? null,
-                        'account_id'=> $acc['account_id'] ?? null,
-                        'pixels'    => $pixels
-                    ];
+                        $businessPages[] = $pagesMap[$pg['id']] ?? $pg;
+                    }
                 }
-
-                $businessPages = [];
-                foreach (($business['owned_pages']['data'] ?? []) as $pg) {
-                    $businessPages[] = $pagesMap[$pg['id']] ?? $pg;
-                }
-            }
 
                 $accountsWithPages[] = [
                     'business_id' => $business['id'],
