@@ -548,8 +548,8 @@ class AuthController extends BaseController
 
         $callbackUrl = config('services.facebook.ads_redirect_uri', route('meta.ads.callback'));
 
-        $facebookDriver = Socialite::driver('facebook')->stateless()->scopes(['email','public_profile','ads_read','business_management','pages_read_engagement','pages_manage_ads','pages_show_list',
-        ]);
+        $facebookDriver = Socialite::driver('facebook')->stateless()->scopes(['email','public_profile','ads_read','business_management',
+        'pages_read_engagement','pages_manage_ads','pages_show_list','ads_management']);
 
         // Facebook OAuth base URL with your redirect URI
         $baseAuthUrl = 'https://www.facebook.com/v23.0/dialog/oauth';
@@ -633,28 +633,59 @@ class AuthController extends BaseController
             //     'pages response' => $pagesResponse
             // ]);
 
-            // STEP 5: Fetch all Businesses with owned Ad Accounts & Pages
+            // STEP 5: Fetch all Businesses with owned Ad Accounts &  + Pixles
             $accountsWithPages = [];
             $businessesResponse = Http::withToken($accessToken)
                 ->get('https://graph.facebook.com/v23.0/me/businesses?fields=id,name,owned_ad_accounts{id,account_id},owned_pages{id,name}')
                 ->json();
-            foreach ($businessesResponse['data'] ?? [] as $business) {
-                $adAccountsFull = [];
+                foreach ($businessesResponse['data'] ?? [] as $business) {
+                    $adAccountsFull = [];
+                    foreach (($business['owned_ad_accounts']['data'] ?? []) as $acc) {
+                        $adAccountsFull[] = $adAccountsMap[$acc['id']] ?? $acc; // merge full details
+                    }
+
+                    // Expand pages with full details if available
+                    $pagesFull = [];
+                    foreach (($business['owned_pages']['data'] ?? []) as $pg) {
+                        $pagesFull[] = $pagesMap[$pg['id']] ?? $pg;
+                    }foreach ($businessesResponse['data'] ?? [] as $business) {
+
+                $businessAdAccounts = [];
+
                 foreach (($business['owned_ad_accounts']['data'] ?? []) as $acc) {
-                    $adAccountsFull[] = $adAccountsMap[$acc['id']] ?? $acc; // merge full details
+                    $accountId = $acc['id']; // act_XXXXXX
+
+                    // ✅ Fetch Pixels for this Ad Account
+                    $pixelsResponse = Http::withToken($accessToken)
+                        ->get("https://graph.facebook.com/v23.0/{$accountId}/adspixels?fields=id,name")
+                        ->json();
+
+                    $pixels = $pixelsResponse['data'] ?? [];
+
+                     \Log::info('Pixels Response', [
+                        'user_id' => $user->id,
+                        'pixels response' => $pixelsResponse
+                    ]);
+
+                    $businessAdAccounts[] = [
+                        'id'        => $accountId,
+                        'name'      => $acc['name'] ?? null,
+                        'account_id'=> $acc['account_id'] ?? null,
+                        'pixels'    => $pixels
+                    ];
                 }
 
-                // Expand pages with full details if available
-                $pagesFull = [];
+                $businessPages = [];
                 foreach (($business['owned_pages']['data'] ?? []) as $pg) {
-                    $pagesFull[] = $pagesMap[$pg['id']] ?? $pg;
+                    $businessPages[] = $pagesMap[$pg['id']] ?? $pg;
                 }
+            }
 
                 $accountsWithPages[] = [
                     'business_id' => $business['id'],
                     'business_name' => $business['name'],
-                    'ad_accounts' => $adAccountsFull,
-                    'pages' => $pagesFull,
+                    'ad_accounts' => $businessAdAccounts,
+                    'pages' => $businessPages,
                 ];
             }
 
