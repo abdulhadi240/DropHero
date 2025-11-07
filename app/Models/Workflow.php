@@ -217,39 +217,32 @@ class Workflow extends Model
      */
     public function updateDetailedStatus(array $n8nStatus): void
     {   
+        if($n8nStatus['status'] === '' || $n8nStatus['status'] === null || $n8nStatus['status'] === false || empty($n8nStatus['status']))
+        {
+            $this->update([
+                'error_message' => "Received empty or false or null status from n8n (Tracked by BE)",
+                'detailed_status' => $n8nStatus,
+                'docs_url' => $n8nStatus['docs'],
+            ]);
+            return;
+        }
 
-        // $type = "imported_ad";
-        // $status = "completed";
+        $allowedStatuses = ['FINISHED', 'IN_PROGRESS', 'NOT_STARTED', 'FAILED'];
 
-        // if($n8nStatus['content_creation'] == "FINISHED") {
-        //     $type = "content_generation";
-        //     $status = "completed";
-        // } else if ($n8nStatus['content_creation'] == "IN_PROGRESS") {
-        //     $type = "content_generation";
-        //     $status = "processing";
-        // }
+        if (!in_array($n8nStatus['status'], $allowedStatuses, true)) {
+            $this->update([
+                'error_message' => "Invalid status value received from n8n: " . $n8nStatus['status'],
+                'detailed_status' => $n8nStatus,
+                'docs_url' => $n8nStatus['docs'] ?? null,
+            ]);
+            return;
+        }
 
-        // if($n8nStatus['shopify creation'] == "FINISHED") {
-        //     $type = "shopify_product";
-        //     $status = "completed";
-        // }else if ($n8nStatus['shopify creation'] == "IN_PROGRESS") {
-        //     $type = "shopify_product";
-        //     $status = "processing";
-        // }
-
-        // if($n8nStatus['facebook ad (single)'] == "FINISHED"
-        //     || $n8nStatus['facebook ad (carasoul)'] == "FINISHED"
-        //     || $n8nStatus['facebook ad (slideshow)'] == "FINISHED"
-        //     || $n8nStatus['facebook ad (video)'] == "FINISHED"
-        // ) {
-        //     $type = "ad_creation";
-        //     $status = "completed";
-        // }
 
         $this->update([
             'detailed_status' => $n8nStatus,
             'content_creation_status' => $n8nStatus['content_creation'],
-            'shopify_creation_status' => $n8nStatus['shopify creation'],
+            'shopify_creation_status' => $n8nStatus['shopify creation'] ?? 'Not Sent By N8N',
             'facebook_ad_single_status' => $n8nStatus['facebook ad (single)'],
             'facebook_ad_carousel_status' => $n8nStatus['facebook ad (carasoul)'],
             'facebook_ad_slideshow_status' => $n8nStatus['facebook ad (slideshow)'],
@@ -258,24 +251,24 @@ class Workflow extends Model
             'scraping_status' => $n8nStatus['scraping websites'],
             'content_saved_status' => $n8nStatus['content saved'],
             'docs_url' => $n8nStatus['docs'],
-            // 'type' => $type,
-            // 'status' => $status,
+            'status' => $n8nStatus['status'],
         ]);
 
         $updateData = [];
         // Check if Shopify product creation finished
-        if ( isset($n8nStatus['shopify creation']) && strtoupper($n8nStatus['shopify creation']) === 'FINISHED'
+        if ( isset($n8nStatus['shopify creation']) === 'FINISHED'
         ) {
             $updateData['status'] = 'completed';
             $updateData['type'] = 'shopify_product';
         }
-
-        // Optional: mark as processing if in progress but not finished
-        elseif ( isset($n8nStatus['shopify creation']) &&  (
-                strtoupper($n8nStatus['shopify creation']) === 'IN_PROGRESS' ||
-                $n8nStatus['shopify creation'] === false
-            )) {
+        // Mark as processing if in progress but not finished
+        elseif ( isset($n8nStatus['shopify creation']) === 'IN_PROGRESS' || $n8nStatus['shopify creation'] === false) {
             $updateData['status'] = 'processing';
+            $updateData['type'] = 'shopify_product';
+        }
+        //Mark as failed if failed
+        elseif( isset($n8nStatus['shopify creation']) === 'FAILED'){
+            $updateData['status'] = 'failed';
             $updateData['type'] = 'shopify_product';
         }
 
