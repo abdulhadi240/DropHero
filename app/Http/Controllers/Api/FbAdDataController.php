@@ -38,7 +38,7 @@ class FbAdDataController extends BaseController
             if (!$user->hasCredits(1)) {
                 return $this->validationErrorResponse([
                     'insufficient_credits' => true,
-                ], 'You do not have enough credits. Ad Creation & Content generation will not proceed.');
+                ], 'You do not have enough drops. Ad Creation & Content generation will not proceed.');
             }
             
             // Validate user can create workflow
@@ -251,6 +251,9 @@ class FbAdDataController extends BaseController
     public function publishToPlatforms(Request $request, $workflowId)
     {
         try {
+            if (empty($workflowId) || in_array($workflowId, ['undefined', 'null'], true)) {
+                return $this->validationErrorResponse([], 'Invalid workflow ID received.');
+            }
             $user = $request->user();
             // 1. Validate request
             $validated = $request->validate([

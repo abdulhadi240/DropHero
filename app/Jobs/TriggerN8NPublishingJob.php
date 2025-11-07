@@ -178,6 +178,16 @@ class TriggerN8NPublishingJob implements ShouldQueue
         try {
             $response = Http::post('https://ricom.app.n8n.cloud/webhook/publish', $payload);
             $n8nResponse = $response->json();
+
+            if (empty($n8nResponse)) {
+                $workflow->update([
+                    'error_message' => 'n8n sent empty response or not responded (Tracked By BE)',
+                    'type' => 'content_generation',
+                    'status' => 'completed',
+                ]);
+                return;
+            }
+            
             Log::info('N8N publishing triggered (job)', [
                 'workflow_id' => $workflow->id,
                 'payload' => $payload,
