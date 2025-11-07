@@ -19,12 +19,78 @@ use App\Jobs\TriggerN8NPublishingJob;
 use Illuminate\Support\Facades\Auth;
 
 class FbAdDataController extends BaseController
-{
+{   
+    public function fetchAdData(Request $request)
+    {
+        $request->validate([
+            'ad_url' => 'required|url'
+        ]);
+
+        // Extract ?id=<ad_id> from URL
+        parse_str(parse_url($request->ad_url, PHP_URL_QUERY), $query);
+        $adId = $query['id'] ?? null;
+
+        if (!$adId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid Ads Library URL. Could not extract Ad ID.',
+            ], 400);
+        }
+
+        // Call Meta Ads Library API
+        $response = Http::get('https://graph.facebook.com/v17.0/ads_archive', [
+            'ad_ids' => $adId,
+            'limit' => 1,
+            'ad_reached_countries' => 'ALL',
+            'access_token' => config('meta.system_ad_token'),
+            'fields' => implode(',', [
+                'id',
+                'page_id',
+                'page_name',
+                'ad_creative_body',
+                'ad_creative_link_title',
+                'ad_creative_link_caption',
+                'ad_creative_link_description',
+                'ad_delivery_start_time',
+                'ad_delivery_stop_time',
+                'impressions',
+                'region_distribution'
+            ])
+        ]);
+
+        if (!$response->ok()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch data from Meta Ads Library.',
+                'details' => $response->json()
+            ], 500);
+        }
+
+        $data = $response->json()['data'] ?? [];
+
+        if (empty($data)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No ad found for this ID.'
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'ad' => $data[0]
+        ]);
+    }
+
     /**
      * Store FB ad data from Chrome plugin and auto-create workflow
      */
     public function store(StoreFbAdDataRequest $request)
-    {
+    {   
+        if (empty($request->scraped_data) || $request->scraped_data === 'null' || $request->scraped_data === null) {
+            return $this->validationErrorResponse([
+                'missing_scraped_data' => true,
+            ], 'No scraped data was received or incorrect format. Please try again.');
+        }
         try {
             // $user = $request->user(); 
             $user = auth()->user();
