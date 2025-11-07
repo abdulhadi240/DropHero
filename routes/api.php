@@ -63,6 +63,7 @@ Route::middleware(['sanctum.shopify.auth'])->group(function () {
 
     // FB Ad Data Routes (Chrome Plugin API)
     Route::prefix('fb-ad-data')->group(function () {
+        Route::post('/scrap-ad', [FbAdDataController::class, 'fetchAdData']);
         Route::post('/', [FbAdDataController::class, 'store']);
         Route::get('/', [FbAdDataController::class, 'index']);
         Route::get('/workflow/{workflowId}', [FbAdDataController::class, 'getByWorkflow']);

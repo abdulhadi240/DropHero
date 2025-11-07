@@ -227,7 +227,7 @@ class Workflow extends Model
             return;
         }
 
-        $allowedStatuses = ['FINISHED', 'IN_PROGRESS', 'NOT_STARTED', 'FAILED'];
+        $allowedStatuses = ['Completed', 'Pending', 'Failed', 'Processing'];
 
         if (!in_array($n8nStatus['status'], $allowedStatuses, true)) {
             $this->update([
@@ -238,6 +238,14 @@ class Workflow extends Model
             return;
         }
 
+        $statusMap = [
+            'Pending' => 'pending',
+            'Processing' => 'processing',
+            'Completed' => 'completed', 
+            'Failed' => 'failed',
+        ];
+
+        $mappedStatus = $statusMap[$n8nStatus['status']] ?? 'processing';
 
         $this->update([
             'detailed_status' => $n8nStatus,
@@ -251,7 +259,7 @@ class Workflow extends Model
             'scraping_status' => $n8nStatus['scraping websites'],
             'content_saved_status' => $n8nStatus['content saved'],
             'docs_url' => $n8nStatus['docs'],
-            'status' => $n8nStatus['status'],
+            'status' => $mappedStatus,
         ]);
 
         $updateData = [];
