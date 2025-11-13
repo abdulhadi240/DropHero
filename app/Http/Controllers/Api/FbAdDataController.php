@@ -23,38 +23,57 @@ class FbAdDataController extends BaseController
     public function fetchAdData(Request $request)
     {
         $request->validate([
-            'ad_url' => 'required|url'
+            'search_term' => 'required|string|min:1',
+            'page_ids' => 'nullable',
         ]);
 
-        // Extract ?id=<ad_id> from URL
-        parse_str(parse_url($request->ad_url, PHP_URL_QUERY), $query);
-        $adId = $query['id'] ?? null;
+        // // Extract ?id=<ad_id> from URL
+        // parse_str(parse_url($request->ad_url, PHP_URL_QUERY), $query);
+        // $adId = $query['id'] ?? null;
 
-        if (!$adId) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Invalid Ads Library URL. Could not extract Ad ID.',
-            ], 400);
-        }
+        // if (!$adId) {
+        //     return response()->json([
+        //         'success' => false,
+        //         'message' => 'Invalid Ads Library URL. Could not extract Ad ID.',
+        //     ], 400);
+        // }
 
         // Call Meta Ads Library API
-        $response = Http::get('https://graph.facebook.com/v17.0/ads_archive', [
-            'ad_ids' => $adId,
-            'limit' => 1,
-            'ad_reached_countries' => 'ALL',
+        $response = Http::get('https://graph.facebook.com/v23.0/ads_archive', [
+            // 'ad_ids' => $adId,
+            'search_terms' => $request['search_term'],
+            'search_page_ids' => $request['page_ids'],
+            'ad_type' => 'ALL',
+            // 'limit' => 1,
+            'ad_reached_countries' => ['BR', 'IN', 'GB', 'US', 'CA', 'AR', 'AU', 'AT', 'BE', 'CL', 'CN', 'CO', 'HR', 'DK', 'DO', 'EG',
+             'FI', 'FR', 'DE', 'GR', 'HK', 'ID', 'IE', 'IL', 'IT', 'JP', 'JO', 'KW', 'LB', 'MY', 'MX', 'NL', 'NZ', 'NG', 'NO', 'PK', 'PA',
+              'PE', 'PH', 'PL', 'RU', 'SA', 'RS', 'SG', 'ZA', 'KR', 'ES', 'SE', 'CH', 'TW', 'TH', 'TR', 'AE', 'VE', 'PT', 'LU', 'BG', 'CZ',
+               'SI', 'IS', 'SK', 'LT', 'TT', 'BD', 'LK', 'KE', 'HU', 'MA', 'CY', 'JM', 'EC', 'RO', 'BO', 'GT', 'CR', 'QA', 'SV', 'HN', 'NI',
+                'PY', 'UY', 'PR', 'BA', 'PS', 'TN', 'BH', 'VN', 'GH', 'MU', 'UA', 'MT', 'BS', 'MV', 'OM', 'MK', 'LV', 'EE', 'IQ', 'DZ', 'AL',
+                 'NP', 'MO', 'ME', 'SN', 'GE', 'BN', 'UG', 'GP', 'BB', 'AZ', 'TZ', 'LY', 'MQ', 'CM', 'BW', 'ET', 'KZ', 'NA', 'MG', 'NC', 'MD',
+                  'FJ', 'BY', 'JE', 'GU', 'YE', 'ZM', 'IM', 'HT', 'KH', 'AW', 'PF', 'AF', 'BM', 'GY','AM', 'MW', 'AG', 'RW', 'GG', 'GM', 'FO',
+                   'LC', 'KY', 'BJ', 'AD', 'GD', 'VI', 'BZ', 'VC', 'MN', 'MZ', 'ML', 'AO', 'GF', 'UZ', 'DJ', 'BF', 'MC', 'TG', 'GL', 'GA', 'GI',
+                    'CD', 'KG', 'PG', 'BT', 'KN', 'SZ', 'LS', 'LA', 'LI', 'MP', 'SR', 'SC', 'VG', 'TC', 'DM', 'MR', 'AX', 'SM', 'SL', 'NE', 'CG', 
+                    'AI', 'YT', 'CV', 'GN', 'TM', 'BI', 'TJ', 'VU', 'SB', 'ER', 'WS', 'AS', 'FK', 'GQ', 'TO', 'KM', 'PW', 'FM', 'CF', 'SO', 'MH',
+                     'VA', 'TD', 'KI', 'ST', 'TV', 'NR', 'RE','LR', 'ZW', 'CI', 'MM', 'AN', 'AQ', 'BQ', 'BV', 'IO', 'CX', 'CC', 'CK', 'CW', 'TF',
+                      'GW', 'HM', 'XK', 'MS', 'NU', 'NF', 'PN', 'BL', 'SH', 'MF', 'PM', 'SX', 'GS', 'SS', 'SJ', 'TL', 'TK', 'UM', 'WF', 'EH'],
             'access_token' => config('meta.system_ad_token'),
             'fields' => implode(',', [
                 'id',
                 'page_id',
                 'page_name',
-                'ad_creative_body',
-                'ad_creative_link_title',
-                'ad_creative_link_caption',
-                'ad_creative_link_description',
+                'ad_snapshot_url',
+                'ad_creative_bodies',
+                'ad_creative_link_titles',
+                'ad_creative_link_captions',
+                'ad_creative_link_descriptions',
                 'ad_delivery_start_time',
                 'ad_delivery_stop_time',
                 'impressions',
-                'region_distribution'
+                'delivery_by_region',
+                'ad_creation_time',
+                'bylines',
+                'publisher_platforms'
             ])
         ]);
 
@@ -77,7 +96,7 @@ class FbAdDataController extends BaseController
 
         return response()->json([
             'success' => true,
-            'ad' => $data[0]
+            'ad' => $data
         ]);
     }
 
