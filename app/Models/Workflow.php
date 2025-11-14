@@ -217,6 +217,21 @@ class Workflow extends Model
      */
     public function updateDetailedStatus(array $n8nStatus): void
     {   
+        // Save RAW N8N Status (NO system fields)
+        $this->update([
+            'detailed_status' => $n8nStatus,
+            'content_creation_status' => $n8nStatus['content_creation'] ?? 'Not Sent By N8N',
+            'shopify_creation_status' => $n8nStatus['shopify creation'] ?? 'Not Sent By N8N',
+            'facebook_ad_single_status' => $n8nStatus['facebook ad (single)'] ?? 'Not Sent By N8N',
+            'facebook_ad_carousel_status' => $n8nStatus['facebook ad (carasoul)'] ?? 'Not Sent By N8N',
+            'facebook_ad_slideshow_status' => $n8nStatus['facebook ad (slideshow)'] ?? 'Not Sent By N8N',
+            'facebook_ad_video_status' => $n8nStatus['facebook ad (video)'] ?? 'Not Sent By N8N',
+            'images_status' => $n8nStatus['images'] ?? 'Not Sent By N8N',
+            'scraping_status' => $n8nStatus['scraping websites'] ?? 'Not Sent By N8N',
+            'content_saved_status' => $n8nStatus['content saved'] ?? 'Not Sent By N8N',
+            'docs_url' => $n8nStatus['docs'] ?? 'Not Sent By N8N',
+        ]);
+
         // Validate N8N Status
         if(!isset($n8nStatus['status']) || $n8nStatus['status'] === '' || $n8nStatus['status'] === null || 
             $n8nStatus['status'] === false || empty($n8nStatus['status']))
@@ -240,20 +255,6 @@ class Workflow extends Model
             ]);
             return;
         }
-        // Save RAW N8N Status (NO system fields)
-        $this->update([
-            'detailed_status' => $n8nStatus,
-            'content_creation_status' => $n8nStatus['content_creation'] ?? 'Not Sent By N8N',
-            'shopify_creation_status' => $n8nStatus['shopify creation'] ?? 'Not Sent By N8N',
-            'facebook_ad_single_status' => $n8nStatus['facebook ad (single)'] ?? 'Not Sent By N8N',
-            'facebook_ad_carousel_status' => $n8nStatus['facebook ad (carasoul)'] ?? 'Not Sent By N8N',
-            'facebook_ad_slideshow_status' => $n8nStatus['facebook ad (slideshow)'] ?? 'Not Sent By N8N',
-            'facebook_ad_video_status' => $n8nStatus['facebook ad (video)'] ?? 'Not Sent By N8N',
-            'images_status' => $n8nStatus['images'] ?? 'Not Sent By N8N',
-            'scraping_status' => $n8nStatus['scraping websites'] ?? 'Not Sent By N8N',
-            'content_saved_status' => $n8nStatus['content saved'] ?? 'Not Sent By N8N',
-            'docs_url' => $n8nStatus['docs'] ?? 'Not Sent By N8N',
-        ]);
 
         // Compute Final Workflow Status + Type
         $final = $this->computeWorkflowStatus($n8nStatus);
@@ -321,9 +322,18 @@ class Workflow extends Model
         }
         // Evaluate steps in sequence
         foreach ($steps as $n8nKey => $workflowType) {
+             //  Missing key means step NOT REACHED yet → SKIP IT
+            if (!array_key_exists($n8nKey, $n8nStatus)) {
+                continue; 
+            }
 
-            $incoming = $n8nStatus[$n8nKey] ?? null;
-            $status   = $map[$incoming] ?? 'pending'; // fallback
+            $incoming = $n8nStatus[$n8nKey];
+
+            // If N8N sent null, empty string, false → treat as NOT STARTED
+            if ($incoming === null || $incoming === '' || $incoming === false) {
+                continue; // ignore this step
+            }
+            $status = $map[$incoming] ?? 'pending';
 
             // FAILED stops everything
             if ($status === 'failed') {
@@ -352,7 +362,7 @@ class Workflow extends Model
         // If all steps completed → final
         return [
             'status' => 'completed',
-            'type'   => array_values($steps)[count($steps)-1] // last step (shopify or ad)
+            'type'   => end($steps), // last step (shopify or ad)
         ];
     }
 
