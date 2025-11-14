@@ -231,29 +231,38 @@ class Workflow extends Model
             'content_saved_status' => $n8nStatus['content saved'] ?? 'Not Sent By N8N',
             'docs_url' => $n8nStatus['docs'] ?? 'Not Sent By N8N',
         ]);
-
+        
         // Validate N8N Status
         if(!isset($n8nStatus['status']) || $n8nStatus['status'] === '' || $n8nStatus['status'] === null || 
             $n8nStatus['status'] === false || empty($n8nStatus['status']))
-        {
+        {   
+            \Log::warning("N8N Status Missing or Empty", [
+                'workflow_id'    => $this->id,
+                'received_data'  => $n8nStatus,
+            ]);
             $this->update([
                 'error_message' => "Received empty or false or null status from n8n (Tracked by BE)",
                 'detailed_status' => $n8nStatus,
                 'docs_url' => $n8nStatus['docs'] ?? null,
             ]);
-            return;
         }
         // Validate Status is Allowed
         $allowedStatuses = ['Completed','Pending','Failed','Processing','IN_PROGRESS','FINISHED','NOT_STARTED','FAILED','completed',
             'pending','failed','processing'];
 
         if (!in_array($n8nStatus['status'], $allowedStatuses, true)) {
+
+            \Log::warning("Invalid N8N Status Received", [
+                'workflow_id'    => $this->id,
+                'received_status'=> $n8nStatus['status'],
+                'allowed'        => $allowedStatuses,
+                'full_payload'   => $n8nStatus,
+            ]);
             $this->update([
                 'error_message' => "Invalid status value received from n8n: " . $n8nStatus['status'],
                 'detailed_status' => $n8nStatus,
                 'docs_url' => $n8nStatus['docs'] ?? null,
             ]);
-            return;
         }
 
         // Compute Final Workflow Status + Type
@@ -362,7 +371,8 @@ class Workflow extends Model
         // If all steps completed → final
         return [
             'status' => 'completed',
-            'type'   => end($steps), // last step (shopify or ad)
+            // 'type'   => end($steps), 
+            'type'   => array_values($steps)[count($steps)-1]// last step (shopify or ad)
         ];
     }
 
