@@ -217,17 +217,19 @@ class Workflow extends Model
      */
     public function updateDetailedStatus(array $n8nStatus): void
     {   
-        if($n8nStatus['status'] === '' || $n8nStatus['status'] === null || $n8nStatus['status'] === false || empty($n8nStatus['status']))
+        if(!isset($n8nStatus['status']) || $n8nStatus['status'] === '' || $n8nStatus['status'] === null || 
+            $n8nStatus['status'] === false || empty($n8nStatus['status']))
         {
             $this->update([
                 'error_message' => "Received empty or false or null status from n8n (Tracked by BE)",
                 'detailed_status' => $n8nStatus,
-                'docs_url' => $n8nStatus['docs'],
+                'docs_url' => $n8nStatus['docs'] ?? null,
             ]);
             return;
         }
 
-        $allowedStatuses = ['Completed', 'Pending', 'Failed', 'Processing', 'IN_PROGRESS', 'FINISHED','NOT_STARTED','FAILED'];
+         $allowedStatuses = ['Completed','Pending','Failed','Processing','IN_PROGRESS','FINISHED','NOT_STARTED','FAILED','completed',
+        'pending','failed','processing'];
 
         if (!in_array($n8nStatus['status'], $allowedStatuses, true)) {
             $this->update([
@@ -237,32 +239,39 @@ class Workflow extends Model
             ]);
             return;
         }
-
+        // Normalize status for DB
         $statusMap = [
-            'Pending' => 'pending',
-            'Processing' => 'processing',
-            'Completed' => 'completed', 
-            'Failed' => 'failed',
-            'NOT_STARTED'   => 'pending',
-            'IN_PROGRESS'   => 'processing',
-            'FINISHED'      => 'completed',
-            'FAILED'        => 'failed',
+            'Completed'    => 'completed',
+            'FINISHED'     => 'completed',
+            'completed'    => 'completed',
+
+            'Processing'   => 'processing',
+            'IN_PROGRESS'  => 'processing',
+            'processing'   => 'processing',
+
+            'Pending'      => 'pending',
+            'NOT_STARTED'  => 'pending',
+            'pending'      => 'pending',
+
+            'Failed'       => 'failed',
+            'FAILED'       => 'failed',
+            'failed'       => 'failed',
         ];
 
         $mappedStatus = $statusMap[$n8nStatus['status']] ?? 'processing';
 
         $this->update([
             'detailed_status' => $n8nStatus,
-            'content_creation_status' => $n8nStatus['content_creation'],
+            'content_creation_status' => $n8nStatus['content_creation'] ?? 'Not Sent By N8N',
             'shopify_creation_status' => $n8nStatus['shopify creation'] ?? 'Not Sent By N8N',
-            'facebook_ad_single_status' => $n8nStatus['facebook ad (single)'],
-            'facebook_ad_carousel_status' => $n8nStatus['facebook ad (carasoul)'],
-            'facebook_ad_slideshow_status' => $n8nStatus['facebook ad (slideshow)'],
-            'facebook_ad_video_status' => $n8nStatus['facebook ad (video)'],
-            'images_status' => $n8nStatus['images'],
-            'scraping_status' => $n8nStatus['scraping websites'],
-            'content_saved_status' => $n8nStatus['content saved'],
-            'docs_url' => $n8nStatus['docs'],
+            'facebook_ad_single_status' => $n8nStatus['facebook ad (single)'] ?? 'Not Sent By N8N',
+            'facebook_ad_carousel_status' => $n8nStatus['facebook ad (carasoul)'] ?? 'Not Sent By N8N',
+            'facebook_ad_slideshow_status' => $n8nStatus['facebook ad (slideshow)'] ?? 'Not Sent By N8N',
+            'facebook_ad_video_status' => $n8nStatus['facebook ad (video)'] ?? 'Not Sent By N8N',
+            'images_status' => $n8nStatus['images'] ?? 'Not Sent By N8N',
+            'scraping_status' => $n8nStatus['scraping websites'] ?? 'Not Sent By N8N',
+            'content_saved_status' => $n8nStatus['content saved'] ?? 'Not Sent By N8N',
+            'docs_url' => $n8nStatus['docs'] ?? 'Not Sent By N8N',
             'status' => $mappedStatus,
         ]);
 

@@ -31,12 +31,16 @@ class WebhookController extends BaseController
             'url' => $request->fullUrl(),
         ]);
 
+        $workflowId = data_get($json, 'workflow_id');
+        $status = data_get($json, 'status');
         $resultData = data_get($json, 'result_data', []);
-        $workflow = Workflow::find($json['workflow_id']);
 
+        $workflow = Workflow::find($workflowId);
+        
+        // Case: workflow is not found or wrong workflow
         if (! $workflow) {
-            \Log::info('N8N Webhook - Workflow Not Found', [
-                'workflow_id' => $json['workflow_id'] ?? null,
+            \Log::info('N8N Webhook Error - Workflow Not Found', [
+                'workflow_id' => $workflowId ?? null,
             ]);
 
             return response()->json([
@@ -45,9 +49,70 @@ class WebhookController extends BaseController
             ], 404);
         }
 
+        // Case: missing or empty status
+        if (!$status) {
+            $workflow->update([
+                'error_message' => 'Missing status from N8N webhook.',
+                'generated_content' => $resultData ?? [],
+            ]);
+            \Log::warning('N8N Webhook Error - Missing Status', [
+                'workflow_id' => $workflowId,
+                'json' => $json
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Missing status in N8N webhook.',
+            ], 400);
+        }
+
+        $allowedStatuses = ['Completed','Pending','Failed','Processing','IN_PROGRESS','FINISHED','NOT_STARTED','FAILED','completed',
+        'pending','failed','processing'];
+
+        // Case: invalid status
+        if (!in_array($status, $allowedStatuses, true)) {
+
+            $workflow->update([
+                'error_message' => "Invalid status received from N8N Webhook: {$status}",
+                'generated_content' => $resultData ?? [],
+            ]);
+
+            \Log::warning('N8N Webhook Error - Invalid Status', [
+                'workflow_id' => $workflowId,
+                'received_status' => $status,
+                'allowed_statuses' => $allowedStatuses,
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => "Invalid status '{$status}'.",
+            ], 400);
+        }
+
+        // Normalize status for DB
+        $statusMap = [
+            'Completed'    => 'completed',
+            'FINISHED'     => 'completed',
+            'completed'    => 'completed',
+
+            'Processing'   => 'processing',
+            'IN_PROGRESS'  => 'processing',
+            'processing'   => 'processing',
+
+            'Pending'      => 'pending',
+            'NOT_STARTED'  => 'pending',
+            'pending'      => 'pending',
+
+            'Failed'       => 'failed',
+            'FAILED'       => 'failed',
+            'failed'       => 'failed',
+        ];
+
+        $normalizedStatus = $statusMap[$status] ?? $status;
+
         $workflow->update([
-            'status' => $json['status'],
+            'status' => $normalizedStatus,
             'generated_content' => $resultData,
+            'error_message' => null,  // clear old errors
         ]);
 
         $workflow->webhookLogs()->create([
