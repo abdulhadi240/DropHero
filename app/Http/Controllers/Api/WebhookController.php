@@ -53,7 +53,6 @@ class WebhookController extends BaseController
         if (!$status) {
             $workflow->update([
                 'error_message' => 'Missing status from N8N webhook.',
-                'generated_content' => $resultData,
             ]);
             \Log::warning('N8N Webhook Error - Missing Status', [
                 'workflow_id' => $workflowId,
@@ -73,7 +72,6 @@ class WebhookController extends BaseController
 
             $workflow->update([
                 'error_message' => "Invalid status received from N8N Webhook: {$status}",
-                'generated_content' => $resultData,
             ]);
 
             \Log::warning('N8N Webhook Error - Invalid Status', [
