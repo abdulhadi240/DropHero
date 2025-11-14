@@ -257,20 +257,23 @@ class Workflow extends Model
 
         // Compute Final Workflow Status + Type
         $final = $this->computeWorkflowStatus($n8nStatus);
+        
+        $this->update([
+            'status' => $final['status'],
+            'type'   => $final['type'],
+        ]);
 
         // Merge RAW N8N status + system fields into detailed_status
         $systemFields = [
-            'system_type'   => strtoupper(str_replace('_', ' ', $final['type'])),
-            'system_status' => strtoupper(str_replace('_', ' ', $final['status'])),
+            'system_type'   => strtoupper($final['type']),
+            'system_status' => strtoupper($final['status']),
         ];
-
+        unset($n8nStatus['status']);
         $mergedDetails = array_merge($n8nStatus, $systemFields);
 
 
         // Save final workflow status + current workflow type
         $this->update([
-            'status' => $final['status'],
-            'type'   => $final['type'],
             'detailed_status' => $mergedDetails,
         ]);
     }

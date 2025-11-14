@@ -181,8 +181,8 @@ class WorkflowController extends BaseController
                                                                 : ($workflow->detailed_status ?? []);
 
         $data = array_merge($detailedStatus, [
-            'system_type'   => strtoupper(str_replace('_', ' ', $workflow->type)),
-            'system_status' => strtoupper(str_replace('_', ' ', $workflow->status)),  
+            'system_type'   => strtoupper($workflow->type),
+            'system_status' => strtoupper($workflow->status),  
         ]);
 
         // return $this->successResponse($response->json(), 'N8N publish status polled');
