@@ -217,6 +217,7 @@ class Workflow extends Model
      */
     public function updateDetailedStatus(array $n8nStatus): void
     {   
+        // Validate N8N Status
         if(!isset($n8nStatus['status']) || $n8nStatus['status'] === '' || $n8nStatus['status'] === null || 
             $n8nStatus['status'] === false || empty($n8nStatus['status']))
         {
@@ -227,9 +228,9 @@ class Workflow extends Model
             ]);
             return;
         }
-
-         $allowedStatuses = ['Completed','Pending','Failed','Processing','IN_PROGRESS','FINISHED','NOT_STARTED','FAILED','completed',
-        'pending','failed','processing'];
+        // Validate Status is Allowed
+        $allowedStatuses = ['Completed','Pending','Failed','Processing','IN_PROGRESS','FINISHED','NOT_STARTED','FAILED','completed',
+            'pending','failed','processing'];
 
         if (!in_array($n8nStatus['status'], $allowedStatuses, true)) {
             $this->update([
@@ -239,27 +240,7 @@ class Workflow extends Model
             ]);
             return;
         }
-        // Normalize status for DB
-        $statusMap = [
-            'Completed'    => 'completed',
-            'FINISHED'     => 'completed',
-            'completed'    => 'completed',
-
-            'Processing'   => 'processing',
-            'IN_PROGRESS'  => 'processing',
-            'processing'   => 'processing',
-
-            'Pending'      => 'pending',
-            'NOT_STARTED'  => 'pending',
-            'pending'      => 'pending',
-
-            'Failed'       => 'failed',
-            'FAILED'       => 'failed',
-            'failed'       => 'failed',
-        ];
-
-        $mappedStatus = $statusMap[$n8nStatus['status']] ?? 'processing';
-
+        // Save RAW N8N Status (NO system fields)
         $this->update([
             'detailed_status' => $n8nStatus,
             'content_creation_status' => $n8nStatus['content_creation'] ?? 'Not Sent By N8N',
@@ -272,27 +253,104 @@ class Workflow extends Model
             'scraping_status' => $n8nStatus['scraping websites'] ?? 'Not Sent By N8N',
             'content_saved_status' => $n8nStatus['content saved'] ?? 'Not Sent By N8N',
             'docs_url' => $n8nStatus['docs'] ?? 'Not Sent By N8N',
-            'status' => $mappedStatus,
         ]);
 
-        $updateData = [];
-        // Check if Shopify product creation finished
-        if ( isset($n8nStatus['shopify creation']) === 'FINISHED'
-        ) {
-            $updateData['status'] = 'completed';
-            $updateData['type'] = 'shopify_product';
-        }
-        // Mark as processing if in progress but not finished
-        elseif ( isset($n8nStatus['shopify creation']) === 'IN_PROGRESS' || $n8nStatus['shopify creation'] === false) {
-            $updateData['status'] = 'processing';
-            $updateData['type'] = 'shopify_product';
-        }
-        //Mark as failed if failed
-        elseif( isset($n8nStatus['shopify creation']) === 'FAILED'){
-            $updateData['status'] = 'failed';
-            $updateData['type'] = 'shopify_product';
-        }
+        // Compute Final Workflow Status + Type
+        $final = $this->computeWorkflowStatus($n8nStatus);
 
-        $this->update($updateData);
+        // Merge RAW N8N status + system fields into detailed_status
+        $systemFields = [
+            'system_type'   => strtoupper(str_replace('_', ' ', $final['type'])),
+            'system_status' => strtoupper(str_replace('_', ' ', $final['status'])),
+        ];
+
+        $mergedDetails = array_merge($n8nStatus, $systemFields);
+
+
+        // Save final workflow status + current workflow type
+        $this->update([
+            'status' => $final['status'],
+            'type'   => $final['type'],
+            'detailed_status' => $mergedDetails,
+        ]);
     }
+
+    public function computeWorkflowStatus(array $n8nStatus): array
+    {
+        // Normalize helper
+        $map = [
+            'FINISHED'     => 'completed',
+            'Completed'    => 'completed',
+            'completed'    => 'completed',
+
+            'IN_PROGRESS'  => 'processing',
+            'Processing'   => 'processing',
+            'processing'   => 'processing',
+
+            'NOT_STARTED'  => 'pending',
+            'Pending'      => 'pending',
+            'pending'      => 'pending',
+
+            'FAILED'       => 'failed',
+            'Failed'       => 'failed',
+            'failed'       => 'failed',
+        ];
+        // Define Workflow Steps in ORDER
+        $steps = [
+            'scraping websites' => 'data_scraping',
+            'content_creation'  => 'content_generation',
+            'shopify creation'  => 'shopify_product',
+        ];
+
+        // Detect the ad_creation step (only one exists)
+        $fbSteps = [
+            'facebook ad (single)',
+            'facebook ad (carasoul)',
+            'facebook ad (slideshow)',
+            'facebook ad (video)',
+        ];
+
+        foreach ($fbSteps as $fb) {
+            if (isset($n8nStatus[$fb])) {
+                $steps[$fb] = 'ad_creation';
+                break;
+            }
+        }
+        // Evaluate steps in sequence
+        foreach ($steps as $n8nKey => $workflowType) {
+
+            $incoming = $n8nStatus[$n8nKey] ?? null;
+            $status   = $map[$incoming] ?? 'pending'; // fallback
+
+            // FAILED stops everything
+            if ($status === 'failed') {
+                return [
+                    'status' => 'failed',
+                    'type'   => $workflowType,
+                ];
+            }
+
+            // CURRENT step processing
+            if ($status === 'processing') {
+                return [
+                    'status' => 'processing',
+                    'type'   => $workflowType,
+                ];
+            }
+
+            // CURRENT step pending
+            if ($status === 'pending') {
+                return [
+                    'status' => 'pending',
+                    'type'   => $workflowType,
+                ];
+            }
+        }
+        // If all steps completed → final
+        return [
+            'status' => 'completed',
+            'type'   => array_values($steps)[count($steps)-1] // last step (shopify or ad)
+        ];
+    }
+
 } 
