@@ -27,6 +27,7 @@ class TriggerN8NContentJob implements ShouldQueue
     public function handle()
     {
         $workflow = Workflow::with('fbAdData')->find($this->workflowId);
+
         if (!$workflow || !$workflow->fbAdData) {
             Log::error('No FB ad data found for workflow', ['workflow_id' => $this->workflowId]);
             return;
@@ -48,18 +49,23 @@ class TriggerN8NContentJob implements ShouldQueue
         try {
             $response = Http::post('https://ricom.app.n8n.cloud/webhook/generate-content', $payload);
             $n8nResponse = $response->json();
+
             Log::info('N8N content generation triggered (job)', [
                 'workflow_id' => $workflow->id,
                 'payload' => $payload,
                 'n8n_response' => $n8nResponse,
             ]);
-            CheckN8NPublishStatusJob::dispatch($workflow->id);
+
             if (isset($n8nResponse['error']) && $n8nResponse['error']) {
                 $workflow->update([
                     'error_message' => $n8nResponse['error'],
                     'status' => 'failed',
                 ]);
                 return;
+            }
+            // Only dispatch publish checker if HTTP request succeeded
+            if ($response->successful()) {
+                CheckN8NPublishStatusJob::dispatch($workflow->id);
             }
             // Dispatch polling job
             // FetchN8NContentJob::dispatch($workflow->id);
@@ -69,8 +75,18 @@ class TriggerN8NContentJob implements ShouldQueue
                 'workflow_id' => $workflow->id,
                 'error' => $e->getMessage(),
             ]);
+
+            // If N8N NEVER RESPONDED (timeout / network / DNS / connection issue)
+            if (!method_exists($e, 'response') || !$e->response()) {
+                // Do NOT mark as failed. 
+                // Content generation was never attempted by N8N.
+                return;
+            }
+            // If N8N DID RESPOND with failure (4xx or 5xx)
+            $errorBody = $e->response()->json();
+
             $workflow->update([
-                'error_message' => $e->getMessage(),
+                'error_message' => $errorBody['message'] ?? $e->getMessage(),
                 'status' => 'failed',
             ]);
         }
