@@ -217,7 +217,7 @@ class Workflow extends Model
      */
     public function updateDetailedStatus(array $n8nStatus): void
     {   
-        \Log::warning("n8n received payload from fetch status api", [
+        \Log::info("n8n received payload from fetch status api", [
             'workflow_id'    => $this->id,
             'full_payload'  => $n8nStatus,
         ]);
@@ -313,72 +313,84 @@ class Workflow extends Model
             'Failed'       => 'failed',
             'failed'       => 'failed',
         ];
-        // Define Workflow Steps in ORDER
-        $steps = [
-            'scraping websites' => 'data_scraping',
-            'content_creation'  => 'content_generation',
-            'shopify creation'  => 'shopify_product',
-        ];
 
-        // Detect the ad_creation step (only one exists)
-        $fbSteps = [
-            'facebook ad (single)',
-            'facebook ad (carasoul)',
-            'facebook ad (slideshow)',
-            'facebook ad (video)',
-        ];
+        // ----------------------------------------------
+        // PHASE 1: Before publish upto content creation
+        // ----------------------------------------------
+        if (empty($this->generated_content)) {
 
-        foreach ($fbSteps as $fb) {
-            if (isset($n8nStatus[$fb])) {
-                $steps[$fb] = 'ad_creation';
-                break;
+            $phase1Steps = [
+                'scraping websites' => 'data_scraping',
+                'content_creation'  => 'content_generation',
+            ];
+
+            foreach ($phase1Steps as $key => $type) {
+
+                // If step missing → still pending
+                if (!isset($n8nStatus[$key])) {
+                    return ['status' => 'pending', 'type' => $type];
+                }
+
+                $incoming = $n8nStatus[$key];
+
+                 // If N8N sent null, empty string, false → treat as NOT STARTED
+                if ($incoming === null || $incoming === '' || $incoming === false) {
+                    return ['status' => 'pending', 'type' => $type];
+                }
+
+                $status   = $map[$incoming] ?? 'pending';
+
+                // FAILED / PROCESSING / PENDING → return immediately
+                if ($status !== 'completed') {
+                    return ['status' => $status, 'type' => $type];
+                }
             }
+
+            // Both steps DONE → stop workflow here
+            return [
+                'status' => 'completed',
+                'type'   => 'content_generation'
+            ];
         }
-        // Evaluate steps in sequence
-        foreach ($steps as $n8nKey => $workflowType) {
-             //  Missing key means step NOT REACHED yet → SKIP IT
-            if (!array_key_exists($n8nKey, $n8nStatus)) {
-                continue; 
+
+        // -----------------------------------------
+        // PHASE 2: After publish & content creation
+        // -----------------------------------------
+
+        // full workflow steps now allowed
+        $allSteps = [
+            'scraping websites'       => 'data_scraping',
+            'content_creation'        => 'content_generation',
+            'shopify creation'        => 'shopify_product',
+            'facebook ad (single)'    => 'ad_creation',
+            'facebook ad (carasoul)'  => 'ad_creation',
+            'facebook ad (slideshow)' => 'ad_creation',
+            'facebook ad (video)'     => 'ad_creation',
+        ];
+
+        foreach ($allSteps as $key => $type) {
+
+            if (!isset($n8nStatus[$key])) {
+                return ['status' => 'pending', 'type' => $type];
             }
 
-            $incoming = $n8nStatus[$n8nKey];
+            $incoming = $n8nStatus[$key];
 
             // If N8N sent null, empty string, false → treat as NOT STARTED
             if ($incoming === null || $incoming === '' || $incoming === false) {
-                continue; // ignore this step
+                return ['status' => 'pending', 'type' => $type];
             }
-            $status = $map[$incoming] ?? 'pending';
+            $status   = $map[$incoming] ?? 'pending';
 
-            // FAILED stops everything
-            if ($status === 'failed') {
-                return [
-                    'status' => 'failed',
-                    'type'   => $workflowType,
-                ];
-            }
-
-            // CURRENT step processing
-            if ($status === 'processing') {
-                return [
-                    'status' => 'processing',
-                    'type'   => $workflowType,
-                ];
-            }
-
-            // CURRENT step pending
-            if ($status === 'pending') {
-                return [
-                    'status' => 'pending',
-                    'type'   => $workflowType,
-                ];
+            if ($status !== 'completed') {
+                return ['status' => $status, 'type' => $type];
             }
         }
-        // If all steps completed → final
+
+        // All phases completed
         return [
             'status' => 'completed',
-            // 'type'   => end($steps), 
-            'type'   => array_values($steps)[count($steps)-1]// last step (shopify or ad)
+            'type'   => 'ad_creation'
         ];
     }
-
 } 
