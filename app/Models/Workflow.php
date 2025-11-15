@@ -352,6 +352,20 @@ class Workflow extends Model
                 'type'   => 'content_generation'
             ];
         }
+        // ------------------------------------------------------------------
+        // PHASE 2 SHOULD NOT START until publish job is triggered.
+        // Workflow must remain at content_generation even though content exists.
+        // ------------------------------------------------------------------
+        $shopifyRaw = $n8nStatus['shopify creation'] ?? null;
+        // Values that mean Shopify has NOT started yet
+        $notStartedValues = [null, '', false, 'NOT_STARTED'];
+
+        if (!array_key_exists('shopify creation', $n8nStatus) || in_array($shopifyRaw, $notStartedValues, true)) {
+            return [
+                'status' => 'completed',
+                'type'   => 'content_generation'
+            ];
+        }
 
         // -----------------------------------------
         // PHASE 2: After publish & content creation
