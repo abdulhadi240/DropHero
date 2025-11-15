@@ -63,6 +63,7 @@ class FetchN8NContentJob implements ShouldQueue
             if ($workflow->isContentCreationFinished()) {
                 $workflow->update([
                     // 'result_data' => $data,
+                    'type' => 'content_generation',
                     'result_data' => null,
                     'status' => 'completed',
                     'completed_at' => now(),
@@ -82,6 +83,7 @@ class FetchN8NContentJob implements ShouldQueue
             // Fallback for old format
             $workflow->update([
                 // 'result_data' => $data['result'] ?? $data,
+                'type' => 'content_generation',
                 'result_data' => null,
                 'status' => 'completed',
                 'completed_at' => now(),
