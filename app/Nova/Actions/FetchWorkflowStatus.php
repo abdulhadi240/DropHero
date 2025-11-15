@@ -72,7 +72,7 @@ class FetchWorkflowStatus extends Action
             }
 
             // ✅ Use model method as single point of update
-            $workflow->updateDetailedStatus($n8nStatus);
+            // $workflow->updateDetailedStatus($n8nStatus);
 
         } catch (\Exception $e) {
             \Log::error('Error updating workflow(Action)', [

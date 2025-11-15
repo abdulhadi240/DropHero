@@ -284,7 +284,6 @@ class Workflow extends Model
             'system_type'   => strtoupper($final['type']),
             'system_status' => strtoupper($final['status']),
         ];
-        unset($n8nStatus['status']);
         $mergedDetails = array_merge($n8nStatus, $systemFields);
 
 
