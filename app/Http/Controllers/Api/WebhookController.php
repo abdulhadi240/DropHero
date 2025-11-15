@@ -34,6 +34,8 @@ class WebhookController extends BaseController
         $workflowId = data_get($json, 'workflow_id');
         $status = data_get($json, 'status');
         $resultData = data_get($json, 'result_data', []);
+        $incomingType   = data_get($json, 'type');       // for workflow type
+        $errorMessage   = data_get($json, 'message');    //for failure message
 
         $workflow = Workflow::find($workflowId);
         
@@ -107,11 +109,63 @@ class WebhookController extends BaseController
 
         $normalizedStatus = $statusMap[$status] ?? $status;
 
-        $workflow->update([
+        // Map type into internal workflow stage
+        $typeMap = [
+            'scraping websites'       => 'data_scraping',
+            'content_creation'        => 'content_generation',
+            'shopify creation'        => 'shopify_product',
+
+            // ALL facebook variants → ONE stage
+            'facebook ad (single)'    => 'ad_creation',
+            'facebook ad (carasoul)'  => 'ad_creation',
+            'facebook ad (slideshow)' => 'ad_creation',
+            'facebook ad (video)'     => 'ad_creation',
+        ];
+
+        $normalizedType = $typeMap[$incomingType] ?? null;
+
+        $updatePayload = [
             'status' => $normalizedStatus,
-            'generated_content' => $resultData,
-            'error_message' => null,  // clear old errors
-        ]);
+        ];
+
+        // Always update workflow type when N8N type is sent
+        if ($normalizedType && !empty($normalizedType)) {
+            $updatePayload['type'] = $normalizedType;
+        }
+
+        // CASE 1: FAILED STATUS
+        if ($normalizedStatus === 'failed') {
+            // store failure message from N8N
+            $updatePayload['error_message'] = $errorMessage ?: 'N8N reported a failure.';
+            // DO NOT wipe generated content
+            // generated_content stays as-is
+
+            $workflow->update($updatePayload);
+
+            $workflow->webhookLogs()->create([
+                'provider' => 'n8n',
+                'url' => $request->fullUrl(),
+                'payload' => $json,
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Failure logged successfully.',
+                'workflow_id' => $workflowId,
+            ]);
+        }
+
+        // CASE 2: SUCCESS (completed/processing/pending)
+        // Update generated content ONLY when N8N actually sends it
+        if (is_array($resultData) && count($resultData) > 0) {
+            $updatePayload['generated_content'] = $resultData;
+        }
+
+        // clear errors on success
+        $updatePayload['error_message'] = null;
+
+        // SAVE
+        $workflow->update($updatePayload);
 
         $workflow->webhookLogs()->create([
             'provider' => 'n8n',
