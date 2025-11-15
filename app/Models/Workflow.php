@@ -217,6 +217,10 @@ class Workflow extends Model
      */
     public function updateDetailedStatus(array $n8nStatus): void
     {   
+        \Log::warning("n8n received payload from fetch status api", [
+            'workflow_id'    => $this->id,
+            'full_payload'  => $n8nStatus,
+        ]);
         // Save RAW N8N Status (NO system fields)
         $this->update([
             'detailed_status' => $n8nStatus,
@@ -238,13 +242,14 @@ class Workflow extends Model
         {   
             \Log::warning("N8N Status Missing or Empty", [
                 'workflow_id'    => $this->id,
-                'received_data'  => $n8nStatus,
+                'full_payload'  => $n8nStatus,
             ]);
             $this->update([
                 'error_message' => "Received empty or false or null status from n8n (Tracked by BE)",
                 'detailed_status' => $n8nStatus,
                 'docs_url' => $n8nStatus['docs'] ?? null,
             ]);
+            return;
         }
         // Validate Status is Allowed
         $allowedStatuses = ['Completed','Pending','Failed','Processing','IN_PROGRESS','FINISHED','NOT_STARTED','FAILED','completed',
@@ -263,6 +268,7 @@ class Workflow extends Model
                 'detailed_status' => $n8nStatus,
                 'docs_url' => $n8nStatus['docs'] ?? null,
             ]);
+            return;
         }
 
         // Compute Final Workflow Status + Type
