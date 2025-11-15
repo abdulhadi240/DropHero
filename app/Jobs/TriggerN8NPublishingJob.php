@@ -194,14 +194,16 @@ class TriggerN8NPublishingJob implements ShouldQueue
                 'n8n_response' => $n8nResponse,
             ]);
 
-            CheckN8NPublishStatusJob::dispatch($workflow->id);
-
             if (isset($n8nResponse['error']) && $n8nResponse['error']) {
                 $workflow->update([
                     'error_message' => $n8nResponse['error'],
                     'status' => 'failed',
                 ]);
                 return;
+            }
+
+            if ($response->successful()) {
+                CheckN8NPublishStatusJob::dispatch($workflow->id);
             }
             // if (isset($n8nResponse['message'])) {
             //     $workflow->update([
@@ -217,7 +219,12 @@ class TriggerN8NPublishingJob implements ShouldQueue
                 'workflow_id' => $workflow->id,
                 'error' => $e->getMessage(),
             ]);
-            $errorBody = $e->response?->json();
+
+            // If N8N never responded (network/timeout), DO NOT mark failed
+            if (!method_exists($e, 'response') || !$e->response) {
+                return; // no failure state, publishing not actually attempted
+            }
+            $errorBody = $e->response()->json();
             $workflow->update([
                 'error_message' =>$errorBody['message'] ?? $e->getMessage(),
                 'status' => 'failed',

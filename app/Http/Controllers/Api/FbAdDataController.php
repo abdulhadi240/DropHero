@@ -190,7 +190,7 @@ class FbAdDataController extends BaseController
             return $this->createdResponse([
                 'workflow_id' => $workflow->id,
                 'status' => $workflow->status,
-                'estimated_completion' => '2-3 minutes',
+                'estimated_completion' => '3-5 minutes',
                 'credits_remaining' => $user->credits,
             ], 'FB ad data saved and workflow created');
 
