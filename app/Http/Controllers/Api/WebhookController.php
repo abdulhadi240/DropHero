@@ -173,9 +173,7 @@ class WebhookController extends BaseController
             'payload' => $json,
         ]);
 
-        if (!empty($workflow->generated_content) && is_array($workflow->generated_content) &&  count($workflow->generated_content) > 0) {
-            CheckN8NPublishStatusJob::dispatch($workflow->id);
-        }
+        CheckN8NPublishStatusJob::dispatch($workflow->id);
 
         return response()->json([
             'success' => true,

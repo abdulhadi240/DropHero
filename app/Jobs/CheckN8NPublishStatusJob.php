@@ -38,24 +38,14 @@ class CheckN8NPublishStatusJob implements ShouldQueue
         $data = $this->nullsToEmptyStrings($data);
 
         if (empty($data)) {
-            Log::warning('Empty response from N8N webhook', [
+            Log::warning('Empty response from N8N webhook (polling)', [
                 'workflow_id' => $workflow->id,
                 'raw_body' => $response->body(), // helpful for debugging
                 'status_code' => $response->status(),
             ]);
 
             $workflow->update([
-                'detailed_status' => null,
-                'content_creation_status' =>'In Progress',
-                'shopify_creation_status' => 'false',
-                'facebook_ad_single_status' => 'false',
-                'facebook_ad_carousel_status' => 'false',
-                'facebook_ad_slideshow_status' => 'false',
-                'facebook_ad_video_status' => 'false',
-                'images_status' => 'false',
-                'scraping_status' => 'false',
-                'content_saved_status' => 'false',
-                'docs_url' => null,
+                'error_message' => "Empty response from N8N webhook (polling)",
             ]);
 
             return;
@@ -84,7 +74,7 @@ class CheckN8NPublishStatusJob implements ShouldQueue
                 $workflow->update([
                     // 'result_data' => $data,
                     'result_data' => null,
-                    'status' => 'completed', 
+                    'content_creation_status' => 'FINISHED',
                     'completed_at' => now(),
                 ]);
                 Log::info('Content creation finished for workflow', ['workflow_id' => $workflow->id]);

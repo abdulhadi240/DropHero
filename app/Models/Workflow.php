@@ -290,6 +290,7 @@ class Workflow extends Model
         // Save final workflow status + current workflow type
         $this->update([
             'detailed_status' => $mergedDetails,
+            'error_message' => null,
         ]);
     }
 
@@ -314,6 +315,15 @@ class Workflow extends Model
             'failed'       => 'failed',
         ];
 
+         // inline normalizer 
+        $normalize = function ($value) use ($map) {
+            if (!is_string($value)) return 'pending';
+
+            $v = trim($value);
+            $v = str_replace(' ', '_', $v);
+            $v = strtoupper($v);
+            return $map[$v] ?? 'pending';
+        };
         // ----------------------------------------------
         // PHASE 1: Before publish upto content creation
         // ----------------------------------------------
@@ -357,54 +367,74 @@ class Workflow extends Model
         // Workflow must remain at content_generation even though content exists.
         // ------------------------------------------------------------------
         $shopifyRaw = $n8nStatus['shopify creation'] ?? null;
-        // Values that mean Shopify has NOT started yet
-        $notStartedValues = [null, '', false, 'NOT_STARTED'];
+        // Normalize only for comparison
+        $shopifyCheck = strtoupper(str_replace(' ', '_', trim($shopifyRaw)));
 
-        if (!array_key_exists('shopify creation', $n8nStatus) || in_array($shopifyRaw, $notStartedValues, true)) {
+        if (!isset($n8nStatus['shopify creation']) || $shopifyCheck === 'NOT_STARTED') {
             return [
                 'status' => 'completed',
-                'type'   => 'content_generation'
+                'type'   => 'content_creation'
             ];
         }
 
         // -----------------------------------------
         // PHASE 2: After publish & content creation
         // -----------------------------------------
+                
+        // 1️ Shopify FIRST (because it determines phase 2 entry)
+        $shopifyIncoming = $n8nStatus['shopify creation'] ?? null;
+        $shopifyStatus = $normalize($shopifyIncoming);
 
-        // full workflow steps now allowed
-        $allSteps = [
-            'scraping websites'       => 'data_scraping',
-            'content_creation'        => 'content_generation',
-            'shopify creation'        => 'shopify_product',
-            'facebook ad (single)'    => 'ad_creation',
-            'facebook ad (carasoul)'  => 'ad_creation',
-            'facebook ad (slideshow)' => 'ad_creation',
-            'facebook ad (video)'     => 'ad_creation',
-        ];
-
-        foreach ($allSteps as $key => $type) {
-
-            if (!isset($n8nStatus[$key])) {
-                return ['status' => 'pending', 'type' => $type];
-            }
-
-            $incoming = $n8nStatus[$key];
-
-            // If N8N sent null, empty string, false → treat as NOT STARTED
-            if ($incoming === null || $incoming === '' || $incoming === false) {
-                return ['status' => 'pending', 'type' => $type];
-            }
-            $status   = $map[$incoming] ?? 'pending';
-
-            if ($status !== 'completed') {
-                return ['status' => $status, 'type' => $type];
-            }
+        // Shopify still processing/pending/failed → stop here
+        if ($shopifyStatus !== 'completed') {
+            return ['status' => $shopifyStatus, 'type' => 'shopify_product'];
         }
 
-        // All phases completed
-        return [
-            'status' => 'completed',
-            'type'   => 'ad_creation'
+        // 2️ Ads (PARALLEL evaluation group)
+        $adKeys = [
+            'facebook ad (single)',
+            'facebook ad (carasoul)',
+            'facebook ad (slideshow)',
+            'facebook ad (video)',
         ];
+
+        $adStatuses = [];
+
+        foreach ($adKeys as $key) {
+
+            if (!isset($n8nStatus[$key])) {
+                $adStatuses[] = 'pending';
+                continue;
+            }
+
+            $value = $n8nStatus[$key];
+
+            if ($value === null || $value === '' || $value === false) {
+                $adStatuses[] = 'pending';
+                continue;
+            }
+
+            $adStatuses[] = $normalize($value);
+        }
+
+        // 3️ Ads priority logic (parallel rules)
+
+        // Any completed ad type = whole ads completed
+        if (in_array('completed', $adStatuses, true)) {
+            return ['status' => 'completed', 'type' => 'ad_creation'];
+        }
+
+        // Any processing ad type
+        if (in_array('processing', $adStatuses, true)) {
+            return ['status' => 'processing', 'type' => 'ad_creation'];
+        }
+
+        // Any failed ad
+        if (in_array('failed', $adStatuses, true)) {
+            return ['status' => 'failed', 'type' => 'ad_creation'];
+        }
+
+        // Otherwise → pending
+        return ['status' => 'pending', 'type' => 'ad_creation'];
     }
 } 
