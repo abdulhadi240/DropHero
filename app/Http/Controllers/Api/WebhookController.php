@@ -133,6 +133,27 @@ class WebhookController extends BaseController
             $updatePayload['type'] = $normalizedType;
         }
 
+        if ($normalizedStatus === 'failed' || !empty($errorMessage)) {
+
+            $currentErrors = $workflow->result_data;
+
+            if (!is_array($currentErrors)) {
+                $currentErrors = [];
+            }
+
+            $currentErrors[] = [
+                'received_at' => now()->toDateTimeString(),
+                'status'      => $status,
+                'type'        => $incomingType,
+                'error'       => $errorMessage,
+                'raw_payload' => $json,
+            ];
+
+            $workflow->update([
+                'result_data' => $currentErrors,
+            ]);
+        }
+
         // CASE 1: FAILED STATUS
         if ($normalizedStatus === 'failed') {
             // store failure message from N8N

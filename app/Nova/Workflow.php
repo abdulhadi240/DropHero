@@ -174,6 +174,11 @@ class Workflow extends Resource
                 ->hideFromIndex()
                 ->help('Error message if workflow failed'),
 
+            Code::make('All Error Logs','result_data')
+                ->json()
+                ->nullable()
+                ->hideFromIndex(),
+
             DateTime::make('Started At')
                 ->sortable()
                 ->nullable(),

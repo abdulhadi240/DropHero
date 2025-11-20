@@ -373,7 +373,7 @@ class Workflow extends Model
         if (!isset($n8nStatus['shopify creation']) || $shopifyCheck === 'NOT_STARTED') {
             return [
                 'status' => 'completed',
-                'type'   => 'content_creation'
+                'type'   => 'content_generation'
             ];
         }
 
