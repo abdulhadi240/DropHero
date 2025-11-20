@@ -175,6 +175,10 @@ class WorkflowController extends BaseController
                 'workflow_id' => $workflow->id,
                 'n8n_response' => $json,
             ]);
+
+            return $this->errorResponse(
+                "N8N returned an empty or invalid response. Workflow was not updated.",
+            422);
         }
 
         $detailedStatus = is_string($workflow->detailed_status) ? json_decode($workflow->detailed_status, true)
