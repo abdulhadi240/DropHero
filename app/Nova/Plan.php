@@ -69,6 +69,7 @@ class Plan extends Resource
             Number::make('Billing Frequency')->hideFromIndex()->rules('nullable','numeric')
                 ->help('Enter how often the customer will be billed in the given interval. For example, "1" with interval "month" means billed every month. If left empty, the plan will be treated as a one-time purchase.'),
 
+            Number::make('Month Count')->readonly()->filterable()->sortable()->hideFromIndex(),
 
             Text::make('Trial Interval')->hideFromIndex()->readonly()->hideWhenCreating(),
             Number::make('Trial Frequency')->hideFromIndex()->readonly()->hideWhenCreating(),
