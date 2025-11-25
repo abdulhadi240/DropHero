@@ -18,7 +18,7 @@ class Plan extends Model
         'plan_id','name','description','type',
         'billing_interval','billing_frequency',
         'trial_interval','trial_frequency','trial_requires_payment_method',
-        'tax_mode',
+        'tax_mode','month_count',
         'unit_price_amount','unit_price_currency','unit_price_overrides',
         'quantity_minimum','quantity_maximum',
         'features','status',
@@ -73,7 +73,11 @@ class Plan extends Model
     }
 
     protected static function booted()
-    {
+    {   
+        static::saving(function ($model) {
+            $model->calculateMonthCount(); // Auto calculate for create + update
+        });
+
         static::creating(function ($model) {
             if (!empty($model->temp_publish_on_paddle)) {
 
@@ -83,10 +87,25 @@ class Plan extends Model
                     ]);
                 }
                 $paddleData = $model->createPlanOnPaddle();
-                $model->populateFromPaddleData($paddleData);
+                $model->calculateMonthCount(); // Auto calculate after pulling from Paddle
             }
         });
 
+    }
+
+    public function calculateMonthCount(): void
+    {
+        if (!empty($this->billing_interval)) {
+
+            $interval = strtolower($this->billing_interval);
+            $frequency = (int) ($this->billing_frequency ?? 1);
+
+            if ($interval === 'year') {
+                $this->month_count = $frequency * 12;
+            } elseif ($interval === 'month') {
+                $this->month_count = $frequency;
+            }
+        }
     }
 
     public function getPlanPayload(): array
@@ -207,6 +226,8 @@ class Plan extends Model
         $this->features = $this->formatFeatures($data['custom_data'] ?? []);
         $this->paddle_created_at = isset($data['created_at']) ? Carbon::parse($data['created_at']) : null;
         $this->paddle_updated_at = isset($data['updated_at']) ? Carbon::parse($data['updated_at']) : null;
+
+        $this->calculateMonthCount();
     }
 
 }
