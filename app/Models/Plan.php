@@ -79,6 +79,7 @@ class Plan extends Model
         });
 
         static::creating(function ($model) {
+            $model->calculateMonthCount(); // Auto calculate after pulling from Paddle
             if (!empty($model->temp_publish_on_paddle)) {
 
                 if (empty($model->paddle_product_id)) {
@@ -87,7 +88,11 @@ class Plan extends Model
                     ]);
                 }
                 $paddleData = $model->createPlanOnPaddle();
-                $model->calculateMonthCount(); // Auto calculate after pulling from Paddle
+
+                // Map Paddle fields to model
+                $model->populateFromPaddleData($paddleData);
+                // Prevent infinite loop of saving()
+                $model->temp_publish_on_paddle = false;
             }
         });
 

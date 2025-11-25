@@ -16,10 +16,16 @@ class SubscriptionController extends BaseController
 {
     public function showAllProducts()
     {
-        $plans = Plan::where('status', 1)->orderBy('unit_price_amount', 'asc')->paginate(15);
+        $plans = Plan::where('status', 1)->orderBy('unit_price_amount', 'asc')->get();
 
-        return $this->successResponse(
-            $plans, 'All Plans Fetched Successfully');
+        // Group by month_count
+        $monthly = $plans->filter(fn($p) => $p->month_count == 1)->values();
+        $yearly  = $plans->filter(fn($p) => $p->month_count == 12)->values();
+
+        return $this->successResponse([
+            'monthly' => $monthly,
+            'yearly'  => $yearly,
+         ], 'All Plans Fetched Successfully');
     }
 
     public function index(Request $request)
