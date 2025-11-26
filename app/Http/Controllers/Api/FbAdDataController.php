@@ -45,7 +45,7 @@ class FbAdDataController extends BaseController
 
         try {
             // 1️⃣ Get HTML content using Browsershot
-            $htmlContent = Browsershot::url($url)->noSandbox()
+            $htmlContent = Browsershot::url($url)->setChromePath('/usr/bin/google-chrome')->noSandbox()
                 ->waitUntilNetworkIdle()->bodyHtml();
 
             // 2️⃣ Extract Ad Data
