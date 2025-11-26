@@ -17,87 +17,186 @@ use App\Jobs\CheckN8NPublishStatusJob;
 use App\Jobs\TriggerN8NContentJob;
 use App\Jobs\TriggerN8NPublishingJob;
 use Illuminate\Support\Facades\Auth;
+use Spatie\Browsershot\Browsershot;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\DomCrawler\Crawler;
 
 class FbAdDataController extends BaseController
 {   
     public function fetchAdData(Request $request)
     {
         $request->validate([
-            'search_term' => 'required|string|min:1',
-            'page_ids' => 'nullable',
+            'url' => 'required|string|min:1',
+            'instant_ad' => 'nullable|boolean',
         ]);
 
-        // // Extract ?id=<ad_id> from URL
-        // parse_str(parse_url($request->ad_url, PHP_URL_QUERY), $query);
-        // $adId = $query['id'] ?? null;
+        $url = $request->url;
 
-        // if (!$adId) {
-        //     return response()->json([
-        //         'success' => false,
-        //         'message' => 'Invalid Ads Library URL. Could not extract Ad ID.',
-        //     ], 400);
-        // }
+        $shouldSave = $request->instant_ad == true;
 
-        // Call Meta Ads Library API
-        $response = Http::get('https://graph.facebook.com/v23.0/ads_archive', [
-            // 'ad_ids' => $adId,
-            'search_terms' => $request['search_term'],
-            'search_page_ids' => $request['page_ids'],
-            'ad_type' => 'ALL',
-            // 'limit' => 1,
-            'ad_reached_countries' => ['BR', 'IN', 'GB', 'US', 'CA', 'AR', 'AU', 'AT', 'BE', 'CL', 'CN', 'CO', 'HR', 'DK', 'DO', 'EG',
-             'FI', 'FR', 'DE', 'GR', 'HK', 'ID', 'IE', 'IL', 'IT', 'JP', 'JO', 'KW', 'LB', 'MY', 'MX', 'NL', 'NZ', 'NG', 'NO', 'PK', 'PA',
-              'PE', 'PH', 'PL', 'RU', 'SA', 'RS', 'SG', 'ZA', 'KR', 'ES', 'SE', 'CH', 'TW', 'TH', 'TR', 'AE', 'VE', 'PT', 'LU', 'BG', 'CZ',
-               'SI', 'IS', 'SK', 'LT', 'TT', 'BD', 'LK', 'KE', 'HU', 'MA', 'CY', 'JM', 'EC', 'RO', 'BO', 'GT', 'CR', 'QA', 'SV', 'HN', 'NI',
-                'PY', 'UY', 'PR', 'BA', 'PS', 'TN', 'BH', 'VN', 'GH', 'MU', 'UA', 'MT', 'BS', 'MV', 'OM', 'MK', 'LV', 'EE', 'IQ', 'DZ', 'AL',
-                 'NP', 'MO', 'ME', 'SN', 'GE', 'BN', 'UG', 'GP', 'BB', 'AZ', 'TZ', 'LY', 'MQ', 'CM', 'BW', 'ET', 'KZ', 'NA', 'MG', 'NC', 'MD',
-                  'FJ', 'BY', 'JE', 'GU', 'YE', 'ZM', 'IM', 'HT', 'KH', 'AW', 'PF', 'AF', 'BM', 'GY','AM', 'MW', 'AG', 'RW', 'GG', 'GM', 'FO',
-                   'LC', 'KY', 'BJ', 'AD', 'GD', 'VI', 'BZ', 'VC', 'MN', 'MZ', 'ML', 'AO', 'GF', 'UZ', 'DJ', 'BF', 'MC', 'TG', 'GL', 'GA', 'GI',
-                    'CD', 'KG', 'PG', 'BT', 'KN', 'SZ', 'LS', 'LA', 'LI', 'MP', 'SR', 'SC', 'VG', 'TC', 'DM', 'MR', 'AX', 'SM', 'SL', 'NE', 'CG', 
-                    'AI', 'YT', 'CV', 'GN', 'TM', 'BI', 'TJ', 'VU', 'SB', 'ER', 'WS', 'AS', 'FK', 'GQ', 'TO', 'KM', 'PW', 'FM', 'CF', 'SO', 'MH',
-                     'VA', 'TD', 'KI', 'ST', 'TV', 'NR', 'RE','LR', 'ZW', 'CI', 'MM', 'AN', 'AQ', 'BQ', 'BV', 'IO', 'CX', 'CC', 'CK', 'CW', 'TF',
-                      'GW', 'HM', 'XK', 'MS', 'NU', 'NF', 'PN', 'BL', 'SH', 'MF', 'PM', 'SX', 'GS', 'SS', 'SJ', 'TL', 'TK', 'UM', 'WF', 'EH'],
-            'access_token' => config('meta.system_ad_token'),
-            'fields' => implode(',', [
-                'id',
-                'page_id',
-                'page_name',
-                'ad_snapshot_url',
-                'ad_creative_bodies',
-                'ad_creative_link_titles',
-                'ad_creative_link_captions',
-                'ad_creative_link_descriptions',
-                'ad_delivery_start_time',
-                'ad_delivery_stop_time',
-                'impressions',
-                'delivery_by_region',
-                'ad_creation_time',
-                'bylines',
-                'publisher_platforms'
-            ])
-        ]);
+        try {
+            // 1️⃣ Get HTML content using Browsershot
+            $htmlContent = Browsershot::url($url)
+                ->noSandbox()
+                ->waitUntilNetworkIdle()
+                ->bodyHtml();
 
-        if (!$response->ok()) {
+            // 2️⃣ Extract Ad Data
+            $data = $this->extractAdData($htmlContent, $url);
+
+            // 3️⃣ Save to DB if instant_ad = true
+            if ($shouldSave) {
+                return $this->storeFromScrape($data, $url);
+            }
+
+            // 4️⃣ Return response without saving
+            return response()->json($data);
+
+        } catch (\Exception $e) {
             return response()->json([
-                'success' => false,
-                'message' => 'Failed to fetch data from Meta Ads Library.',
-                'details' => $response->json()
+                'error' => 'Failed to scrape the ad.',
+                'details' => $e->getMessage()
             ], 500);
         }
+    }
 
-        $data = $response->json()['data'] ?? [];
+    private function extractAdData($html, $url)
+    {
+        $crawler = new Crawler($html);
 
-        if (empty($data)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No ad found for this ID.'
-            ], 404);
-        }
+        // 1️⃣ Title / Advertiser Name
+        $title = $crawler->filter('title')->count() ? $crawler->filter('title')->text() : '';
+        $advertiserName = $crawler->filter('div._8nsi a span')->count()
+            ? $crawler->filter('div._8nsi a span')->first()->text()
+            : $title;
 
-        return response()->json([
-            'success' => true,
-            'ad' => $data
+        // 2️⃣ Description / OG Tags
+        $ogTags = [];
+        $crawler->filter('meta[property^="og:"]')->each(function ($node) use (&$ogTags) {
+            $ogTags[$node->attr('property')] = $node->attr('content');
+        });
+        $description = $ogTags['og:description'] ?? '';
+
+        // 3️⃣ Ad Content
+        $adContent = $crawler->filter('div._7jyr._a25-')->count()
+            ? $crawler->filter('div._7jyr._a25-')->text()
+            : '';
+
+        // 4️⃣ Images
+        $images = [];
+        $crawler->filter('img')->each(function ($node) use (&$images) {
+            $src = $node->attr('src');
+            if ($src && !str_starts_with($src, 'data:image/')) {
+                $images[] = [
+                    'src' => $src,
+                    'alt' => $node->attr('alt') ?? ''
+                ];
+            }
+        });
+
+        // 5️⃣ Videos
+        $videos = [];
+        $crawler->filter('video')->each(function ($node) use (&$videos) {
+            $src = $node->attr('src');
+            if ($src) $videos[] = $src;
+        });
+
+        // 6️⃣ Links
+        $links = [];
+        $crawler->filter('a')->each(function ($node) use (&$links) {
+            $href = $node->attr('href');
+            if ($href && $href !== '#') {
+                $links[] = [
+                    'href' => $href,
+                    'text' => trim($node->text())
+                ];
+            }
+        });
+
+        // 7️⃣ CTA Button (example selector)
+        $cta = $crawler->filter('div._9ahz')->count()
+            ? $crawler->filter('div._9ahz')->first()->text()
+            : '';
+
+        // 8️⃣ Active since / Targeting region
+        $activeSince = $crawler->filter('div[data-testid="ad-active-since"]')->count()
+            ? $crawler->filter('div[data-testid="ad-active-since"]')->text()
+            : '';
+
+        $targetCountry = $crawler->filter('div[data-testid="ad-country"]')->count()
+            ? $crawler->filter('div[data-testid="ad-country"]')->text()
+            : '';
+
+        // 9️⃣ Ad ID from URL
+        parse_str(parse_url($url, PHP_URL_QUERY), $queryParams);
+        $adId = $queryParams['id'] ?? '';
+
+        // 10️⃣ Advertiser Page URL
+        $pageURL = $crawler->filter('div._8nsi a')->count()
+            ? $crawler->filter('div._8nsi a')->first()->attr('href')
+            : '';
+
+        // Optional: Save JSON for debugging
+        // Storage::put('extracted_data.json', json_encode([
+        //     'title' => $title,
+        //     'description' => $description,
+        //     'ogTags' => $ogTags,
+        //     'advertiserName' => $advertiserName,
+        //     'adContent' => $adContent,
+        //     'images' => $images,
+        //     'videos' => $videos,
+        //     'links' => $links,
+        //     'cta' => $cta,
+        //     'activeSince' => $activeSince,
+        //     'targetCountry' => $targetCountry,
+        //     'adId' => $adId,
+        //     'pageURL' => $pageURL
+        // ], JSON_PRETTY_PRINT));
+
+        return [
+            'title' => $advertiserName ?: $title,
+            'adContent' => $adContent,
+            'profilePicture' => $images[0]['src'] ?? '',
+            'adImage' => end($images)['src'] ?? '',
+            'adURL' => end($links)['href'] ?? $pageURL,
+            'description' => $description,
+            'ogTags' => $ogTags,
+            'cta' => $cta,
+            'activeSince' => $activeSince,
+            'targetCountry' => $targetCountry,
+            'adId' => $adId,
+            'videos' => $videos,
+            'pageURL' => $pageURL,
+            // 'images' => $images,
+            // 'links' => $links
+        ];
+    }
+
+    private function storeFromScrape(array $data, string $url)
+    {
+        /** @var StoreFbAdDataRequest $storeRequest */
+        $storeRequest = app(StoreFbAdDataRequest::class);
+
+        // Merge scraped values into the FormRequest
+        $storeRequest->merge([
+            'headline'        => $data['title'],
+            'primary_text'    => $data['adContent'],
+            'description'     => $data['description'],
+            'media_urls'      => [$data['adImage']], // or array_filter(...) if you want to clean nulls
+            'media_type'      => count($data['videos']) > 0 ? 'video' : 'image',
+            'landing_url'     => $data['adURL'],
+            'advertiser_name' => $data['title'],
+            'source_url'      => $url,
+            'scraped_data'    => json_encode($data),
         ]);
+
+        // Make sure the user resolver is set (auth() works inside store())
+        $storeRequest->setUserResolver(function () {
+            return auth()->user();
+        });
+
+        // Now this is a valid StoreFbAdDataRequest instance
+        return $this->store($storeRequest);
     }
 
     /**
