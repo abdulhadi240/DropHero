@@ -31,15 +31,22 @@ class FbAdDataController extends BaseController
         ]);
 
         $url = $request->url;
+        //url must start correctly AND contain ?id=
+        if (!str_starts_with($url, 'https://www.facebook.com/ads/library') || !str_contains($url, 'id=')
+        ) {
+            return response()->json([
+                'success' => false,
+                'error' => "Invalid URL",
+                'message' => 'Only Facebook Ads Library URLs like https://www.facebook.com/ads/library/?id=... are allowed.',
+            ], 422);
+        }
 
         $shouldSave = $request->instant_ad == true;
 
         try {
             // 1️⃣ Get HTML content using Browsershot
-            $htmlContent = Browsershot::url($url)
-                ->noSandbox()
-                ->waitUntilNetworkIdle()
-                ->bodyHtml();
+            $htmlContent = Browsershot::url($url)->noSandbox()
+                ->waitUntilNetworkIdle()->bodyHtml();
 
             // 2️⃣ Extract Ad Data
             $data = $this->extractAdData($htmlContent, $url);
@@ -75,16 +82,17 @@ class FbAdDataController extends BaseController
         $crawler->filter('meta[property^="og:"]')->each(function ($node) use (&$ogTags) {
             $ogTags[$node->attr('property')] = $node->attr('content');
         });
+
         $description = $ogTags['og:description'] ?? '';
 
         // 3️⃣ Ad Content
-        $adContent = $crawler->filter('div._7jyr._a25-')->count()
-            ? $crawler->filter('div._7jyr._a25-')->text()
+        $adContent = $crawler->filter('div.x78zum5.xdt5ytf.x5yr21d.xedcshv.x1t2pt76.xh8yej3 div._7jyr._a25-')->count()
+            ? $crawler->filter('div.x78zum5.xdt5ytf.x5yr21d.xedcshv.x1t2pt76.xh8yej3 div._7jyr._a25-')->text()
             : '';
 
         // 4️⃣ Images
         $images = [];
-        $crawler->filter('img')->each(function ($node) use (&$images) {
+        $crawler->filter('div.x78zum5.xdt5ytf.x5yr21d.xedcshv.x1t2pt76.xh8yej3 img')->each(function ($node) use (&$images) {
             $src = $node->attr('src');
             if ($src && !str_starts_with($src, 'data:image/')) {
                 $images[] = [
@@ -136,39 +144,35 @@ class FbAdDataController extends BaseController
             ? $crawler->filter('div._8nsi a')->first()->attr('href')
             : '';
 
-        // Optional: Save JSON for debugging
-        // Storage::put('extracted_data.json', json_encode([
-        //     'title' => $title,
-        //     'description' => $description,
-        //     'ogTags' => $ogTags,
-        //     'advertiserName' => $advertiserName,
-        //     'adContent' => $adContent,
-        //     'images' => $images,
-        //     'videos' => $videos,
-        //     'links' => $links,
-        //     'cta' => $cta,
-        //     'activeSince' => $activeSince,
-        //     'targetCountry' => $targetCountry,
-        //     'adId' => $adId,
-        //     'pageURL' => $pageURL
-        // ], JSON_PRETTY_PRINT));
-
         return [
-            'title' => $advertiserName ?: $title,
-            'adContent' => $adContent,
-            'profilePicture' => $images[0]['src'] ?? '',
-            'adImage' => end($images)['src'] ?? '',
-            'adURL' => end($links)['href'] ?? $pageURL,
-            'description' => $description,
-            'ogTags' => $ogTags,
-            'cta' => $cta,
-            'activeSince' => $activeSince,
-            'targetCountry' => $targetCountry,
-            'adId' => $adId,
-            'videos' => $videos,
-            'pageURL' => $pageURL,
-            // 'images' => $images,
-            // 'links' => $links
+            'headline'     => $advertiserName ?: $title,
+            'description'  => $adContent ?: $description,
+            'landing_url'  => end($links)['href'] ?? $pageURL,
+            'media_type'   => 'image',
+            // always send array even if single
+            'media_urls' => array_map(fn($img) => $img['src'], array_slice($images, 1)),
+
+            'scraped_data' => [
+                'original_data' => [
+                    'title'     => $advertiserName ?: $title,
+                    'description'  => $adContent ?: $description,
+                    'adUrl'  => end($links)['href'] ?? $pageURL,
+                    'mediaType'   => 'image',
+                    // always send array even if single
+                    'mediaData'   => array_map(fn($img) => $img['src'], array_slice($images, 1)),
+                    'profilePicture' => $images[0]['src'] ?? '',
+                    'ogTags' => $ogTags,
+                    'cta' => $cta,
+                    'activeSince' => $activeSince,
+                    'targetCountry' => $targetCountry,
+                    'adId' => $adId,
+                    // 'videos' => $videos,
+                    'pageURL' => $pageURL,
+                    // 'images' => $images,
+                    // 'links' => $links
+                ],
+                'scraped_at' => now()->toIso8601String()
+            ]     
         ];
     }
 
@@ -179,15 +183,15 @@ class FbAdDataController extends BaseController
 
         // Merge scraped values into the FormRequest
         $storeRequest->merge([
-            'headline'        => $data['title'],
-            'primary_text'    => $data['adContent'],
+            'headline'        => $data['headline'],
+            'primary_text'    => $data['primary_text'] ?? '', // or ad body
             'description'     => $data['description'],
-            'media_urls'      => [$data['adImage']], // or array_filter(...) if you want to clean nulls
-            'media_type'      => count($data['videos']) > 0 ? 'video' : 'image',
-            'landing_url'     => $data['adURL'],
-            'advertiser_name' => $data['title'],
+            'media_urls'      => $data['media_urls'],
+            'media_type'      => $data['media_type'],
+            'landing_url'     => $data['landing_url'],
+            'advertiser_name' => $data['headline'],
             'source_url'      => $url,
-            'scraped_data'    => json_encode($data),
+            'scraped_data'    => $data['scraped_data'],
         ]);
 
         // Make sure the user resolver is set (auth() works inside store())
