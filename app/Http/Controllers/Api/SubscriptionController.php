@@ -19,12 +19,15 @@ class SubscriptionController extends BaseController
         $plans = Plan::where('status', 1)->orderBy('unit_price_amount', 'asc')->get();
 
         // Group by month_count
-        $monthly = $plans->filter(fn($p) => $p->month_count == 1)->values();
+        $monthly = $plans->filter(fn($p) => $p->month_count == 1 && $p->name !== 'Free Trial')->values();
         $yearly  = $plans->filter(fn($p) => $p->month_count == 12)->values();
+        // All plans NOT monthly & NOT yearly
+        $other   = $plans->filter(fn($p) => $p->name === 'Free Trial')->values();
 
         return $this->successResponse([
             'monthly' => $monthly,
             'yearly'  => $yearly,
+            'other'   => $other,
          ], 'All Plans Fetched Successfully');
     }
 
