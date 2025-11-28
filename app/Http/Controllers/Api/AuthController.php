@@ -654,7 +654,7 @@ class AuthController extends BaseController
 
                     // 1 Fetch pixels assigned directly to ad account
                     $pixelsResponse = Http::withToken($accessToken)
-                        ->get("https://graph.facebook.com/v23.0/{$accountId}/adspixels?fields=id,name&limit=50")
+                        ->get("https://graph.facebook.com/v23.0/{$accountId}/adspixels?fields=id,name&limit=25")
                         ->json();
 
                     $pixels = $pixelsResponse['data'] ?? [];
@@ -667,25 +667,31 @@ class AuthController extends BaseController
                     ]);
 
                     // 2️ If no pixels → fetch pixels owned at business level
-                    if (empty($pixels)) {
+                    // if (empty($pixels)) {
                         $businessPixelsResponse = Http::withToken($accessToken)
-                            ->get("https://graph.facebook.com/v23.0/{$business['id']}/adspixels?fields=id,name&limit=50")
+                            ->get("https://graph.facebook.com/v23.0/{$business['id']}/adspixels?fields=id,name&limit=25")
                             ->json();
 
-                        $pixels = $businessPixelsResponse['data'] ?? [];
+                        $businessPixels = $businessPixelsResponse['data'] ?? [];
                         \Log::info('Pixel lookup result(bussiness)', [
                             'user_id' => $user->id,
                             'business_id' => $business['id'],
                             'ad_account' => $accountId,
-                            'pixels' => $pixels,
+                            'pixels' => $businessPixels,
                         ]);
-                    }
+                    // }
+
+                    $accountPixels = array_merge($pixels, $businessPixels);
+                        \Log::info('Pixel lookup result - total', [
+                            'accountPixels' => $accountPixels,
+                        ]);
+
 
                     $businessAdAccounts[] = [
                         'id'        => $accountId,
                         'name'      => $fullAccount['name'] ?? null,
                         'account_id'=> $fullAccount['account_id'] ?? null,
-                        'pixels'    => $pixels
+                        'pixels'    => $accountPixels
                     ];
                 }
 
