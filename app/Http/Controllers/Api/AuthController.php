@@ -651,7 +651,7 @@ class AuthController extends BaseController
 
                     // Ensure ID is in act_ format
                     $accountId = $fullAccount['id'];
-                    
+                    $businessPixels = [];
                     // 1 Fetch pixels assigned directly to ad account
                     $pixelsResponse = Http::withToken($accessToken)
                         ->get("https://graph.facebook.com/v23.0/{$accountId}/adspixels?fields=id,name&limit=25")
@@ -668,7 +668,7 @@ class AuthController extends BaseController
                     ]);
 
                     // 2️ If no pixels → fetch pixels owned at business level
-                    if (empty($pixels)) {
+                    // if (empty($pixels)) {
                         $businessPixelsResponse = Http::withToken($accessToken)
                             ->get("https://graph.facebook.com/v23.0/{$business['id']}/adspixels?fields=id,name&limit=25")
                             ->json();
@@ -678,16 +678,20 @@ class AuthController extends BaseController
                             'user_id' => $user->id,
                             'business_id' => $business['id'],
                             'ad_account' => $accountId,
-                            'pixels' => $pixels,
+                            'pixels' => $businessPixels,
                             'bPixleResponse' => $businessPixelsResponse,
                         ]);
-                    }
+                    // }
+
+                    $accountPixels = collect($pixels)->merge($businessPixels)->unique('id')->values()->toArray();
+                    
+                    \Log::info("Pixels Total: " . json_encode($accountPixels));
 
                     $businessAdAccounts[] = [
                         'id'        => $accountId,
                         'name'      => $fullAccount['name'] ?? null,
                         'account_id'=> $fullAccount['account_id'] ?? null,
-                        'pixels'    => $pixels
+                        'pixels'    => $accountPixels
                     ];
                 }
 
