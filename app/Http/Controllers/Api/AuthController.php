@@ -683,8 +683,9 @@ class AuthController extends BaseController
                         ]);
                     // }
 
-                    $accountPixels = array_merge($pixels, $businessPixels);
-                        \Log::info("Pixels Total: " . json_encode($accountPixels));
+                    $accountPixels = collect($pixels)->merge($businessPixels)->unique('id')->values()->toArray();
+                    
+                    \Log::info("Pixels Total: " . json_encode($accountPixels));
 
                     $businessAdAccounts[] = [
                         'id'        => $accountId,
