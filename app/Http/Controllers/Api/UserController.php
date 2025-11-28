@@ -178,7 +178,7 @@ class UserController extends BaseController
                 ];
             }
 
-            return $this->successResponse($structuredAccounts, 'User Meta Pages and Ad Accounts fetched successfully', 200);
+            return $this->successResponse($structuredAccounts, 'User Meta Pages, Pixels and Ad Accounts fetched successfully', 200);
 
         } catch (\Exception $e) {
             return response()->json([
