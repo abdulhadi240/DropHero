@@ -654,7 +654,7 @@ class AuthController extends BaseController
 
                     // 1 Fetch pixels assigned directly to ad account
                     $pixelsResponse = Http::withToken($accessToken)
-                        ->get("https://graph.facebook.com/v23.0/{$accountId}/adspixels?fields=id,name")
+                        ->get("https://graph.facebook.com/v23.0/{$accountId}/adspixels?fields=id,name&limit=50")
                         ->json();
 
                     $pixels = $pixelsResponse['data'] ?? [];
@@ -669,7 +669,7 @@ class AuthController extends BaseController
                     // 2️ If no pixels → fetch pixels owned at business level
                     if (empty($pixels)) {
                         $businessPixelsResponse = Http::withToken($accessToken)
-                            ->get("https://graph.facebook.com/v23.0/{$business['id']}/adspixels?fields=id,name")
+                            ->get("https://graph.facebook.com/v23.0/{$business['id']}/adspixels?fields=id,name&limit=50")
                             ->json();
 
                         $pixels = $businessPixelsResponse['data'] ?? [];
