@@ -159,12 +159,32 @@ class UserController extends BaseController
                     ? $businessPages[$businessId]
                     : ($businessId ? [] : $personalPages);
 
+                // === FETCH PIXELS HERE ===
+                $pixelResponse1 = Http::withToken($facebookToken)
+                    ->get("https://graph.facebook.com/v23.0/{$acc['id']}/adspixels?fields=id,name")->json();
+
+                $adPixels = $pixelResponse1['data'] ?? [];
+
+                $pixelResponse2 = [];
+                $businessPixels = [];
+
+                if ($businessId) {
+                    $pixelResponse2 = Http::withToken($facebookToken)
+                        ->get("https://graph.facebook.com/v23.0/{$businessId}/adspixels?fields=id,name")->json();
+
+                    $businessPixels = $pixelResponse2['data'] ?? [];
+                }
+
+                // REMOVE duplicates
+                $finalPixels = collect($adPixels)->merge($businessPixels)->unique('id')->values()->toArray();
+
                 // Only include accounts that have pages
                 if (!empty($pagesForAccount)) {
                     $structuredAccounts[] = [
                         'account_id' => $acc['account_id'],
                         'account_name' => $acc['name'],
                         'pages' => $pagesForAccount,
+                        'pixels'       => $finalPixels
                     ];
                 }
             }
@@ -175,6 +195,7 @@ class UserController extends BaseController
                     'account_id' => 'personal',
                     'account_name' => 'Personal Account',
                     'pages' => $personalPages,
+                    'pixels'       => $finalPixels
                 ];
             }
 
