@@ -651,7 +651,7 @@ class AuthController extends BaseController
 
                     // Ensure ID is in act_ format
                     $accountId = $fullAccount['id'];
-
+                    $businessPixels = [];
                     // 1 Fetch pixels assigned directly to ad account
                     $pixelsResponse = Http::withToken($accessToken)
                         ->get("https://graph.facebook.com/v23.0/{$accountId}/adspixels?fields=id,name&limit=25")
@@ -664,6 +664,7 @@ class AuthController extends BaseController
                         'business_id' => $business['id'],
                         'ad_account' => $accountId,
                         'pixels' => $pixels,
+                        'pixelsResponse' => $pixelsResponse,
                     ]);
 
                     // 2️ If no pixels → fetch pixels owned at business level
@@ -678,14 +679,12 @@ class AuthController extends BaseController
                             'business_id' => $business['id'],
                             'ad_account' => $accountId,
                             'pixels' => $businessPixels,
+                            'bPixleResponse' => $businessPixelsResponse,
                         ]);
                     // }
 
                     $accountPixels = array_merge($pixels, $businessPixels);
-                        \Log::info('Pixel lookup result - total', [
-                            'accountPixels' => $accountPixels,
-                        ]);
-
+                        \Log::info("Pixels Total: " . json_encode($accountPixels));
 
                     $businessAdAccounts[] = [
                         'id'        => $accountId,
