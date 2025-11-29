@@ -37,7 +37,7 @@ class TriggerN8NPublishingJob implements ShouldQueue
         }
 
         $user = $workflow->user;
-
+        //Shopify Token
         $shopifyConnection = $user->oauthConnections()->where('provider', 'shopify')->where('metadata->shop_domain', $this->shopifyDomain)
              ->first();
 
@@ -63,7 +63,7 @@ class TriggerN8NPublishingJob implements ShouldQueue
                 'error' => $e->getMessage(),
             ]);
         }
-
+        //Meta Token
         $metaConnection = $user->oauthConnections()->where('provider', 'meta_ad')->first();
         $metaAccessToken = null;
         if ($metaConnection && $metaConnection->access_token) {
@@ -88,48 +88,16 @@ class TriggerN8NPublishingJob implements ShouldQueue
         $config = $workflow->configuration ?? [];
         $metaMetadata = $metaConnection->metadata ?? [];
         $selectedAdAccount = $config['meta_ad_account'] ?? null;
-        $pixelId = null;
+        $pixelId = $config['meta_pixel_id']   ?? '';
+        $pixelName     = $config['meta_pixel_name'] ?? '';
 
-        Log::info('Looking up Pixel for Ad Account', [
+        Log::info('Meta config loaded for publish job', [
             'workflow_id' => $workflow->id,
             'selected_ad_account' => $selectedAdAccount,
-            'meta_metadata' => $metaMetadata,
-        ]);
-
-        if (!empty($metaMetadata['businesses']) && $selectedAdAccount) {
-            foreach ($metaMetadata['businesses'] as $business) {
-                foreach ($business['ad_accounts'] as $adAcc) {
-                    if ($adAcc['id'] === $selectedAdAccount || $adAcc['account_id'] === $selectedAdAccount){
-
-                        Log::info('Matched Ad Account in Business Metadata', [
-                            'workflow_id' => $workflow->id,
-                            'matched_account' => $adAcc,
-                        ]);
-                        $pixelId = $adAcc['pixels'][0]['id'] ?? null;
-
-                        Log::info('Pixel Lookup Result', [
-                            'workflow_id' => $workflow->id,
-                            'pixel_id_found' => $pixelId,
-                            'pixels_list' => $adAcc['pixels'] ?? [],
-                        ]);
-                        break 2; // stop looping once found
-                    }
-                }
-            }
-        }
-
-        // If pixel does not exist, return empty string instead of null
-        $pixelId = $pixelId ?? '';
-        Log::info('Final Pixel ID for Publish Step', [
-            'workflow_id' => $workflow->id,
             'pixel_id' => $pixelId,
-        ]);
-
-        Log::info('Meta config loaded for publishing job', [
-            'workflow_id' => $workflow->id,
-            'config' => $config,
-            'meta_ad_account_raw' => $config['meta_ad_account'] ?? null,
-            'meta_page_id_raw' => $config['meta_page_id'] ?? null,
+            'pixel_name' => $pixelName,
+            'SHOPIFY URL' => $config['shopify_store'] ?? '',
+            // 'meta_metadata' => $metaMetadata,
         ]);
         
         $fbAdData = $workflow->fbAdData;
