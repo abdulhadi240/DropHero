@@ -449,6 +449,7 @@ class FbAdDataController extends BaseController
                 'shopify_connection_id' => 'required|integer|exists:oauth_connections,id',
                 "account_id" => 'required|numeric',
                 "page_id" => 'required|numeric',
+                "pixel_id" => 'required|numeric',
             ], [
                 'meta_connection_id.required'   => 'Meta Ads connection is required.',
                 'meta_connection_id.exists'     => 'Selected Meta Ads connection does not exist.',
@@ -456,10 +457,13 @@ class FbAdDataController extends BaseController
                 'shopify_connection_id.exists'   => 'Selected Shopify connection does not exist.',
                 'account_id.required'             => 'Meta Ad Account is required.',
                 'page_id.required'                => 'Meta Page is required.',
+                'pixel_id.required' => 'Pixel Id is Required.',
             ]);
 
-            $hasMeta = $user->oauthConnections()->where('id', $validated['meta_connection_id'])->exists();
-            $hasShopify = $user->oauthConnections()->where('id', $validated['shopify_connection_id'])->exists();
+            $hasMeta = $user->oauthConnections()->where('provider', 'meta_ad')->where('id', $validated['meta_connection_id'])
+                            ->exists();
+            $hasShopify = $user->oauthConnections() ->where('provider', 'shopify')->where('id', $validated['shopify_connection_id'])
+                                ->exists();
 
             if (! $hasMeta || ! $hasShopify) {
                 return $this->validationErrorResponse([], 'Unauthorized Access: One or more connections do not belong to your account.');
@@ -473,15 +477,15 @@ class FbAdDataController extends BaseController
             }
 
             //  3. Basic workflow status checks. Check if workflow is ready for publishing
-            if ($workflow->status !== 'completed' && $workflow->type === 'content_generation') {
+            if ($workflow->type === 'content_generation' && $workflow->status !== 'completed') {
                 return $this->validationErrorResponse([], 'Workflow must have generated content before publishing');
             }
 
-            if ($workflow->status === 'processing' && $workflow->type === 'ad_creation') {
+            if ($workflow->type === 'ad_creation' && $workflow->status === 'processing') {
                 return $this->validationErrorResponse([], 'Ad Generation Is Under Process');
             }
 
-            if ($workflow->status === 'completed' && $workflow->type === 'ad_creation') {
+            if ($workflow->type === 'ad_creation' && $workflow->status === 'completed') {
                 return $this->validationErrorResponse([], 'Ad Is Already Generated');
             }
 
@@ -516,6 +520,27 @@ class FbAdDataController extends BaseController
             if (! in_array($validated['account_id'], $adAccounts)) {
                 return $this->validationErrorResponse([], 'Selected Ad Account does not belong to your connected Meta account.');
             }
+            // PIXEL VALIDATION UNDER SELECTED AD ACCOUNT
+            $pixelBelongsToAccount = false;
+            $pixelName = null;
+
+            foreach ($metaData['businesses'] ?? [] as $business) {
+                foreach ($business['ad_accounts'] ?? [] as $acc) {
+                    if ($acc['account_id'] == $validated['account_id']) {
+                        foreach ($acc['pixels'] ?? [] as $pixel) {
+                            if ($pixel['id'] == $validated['pixel_id']) {
+                                $pixelBelongsToAccount = true;
+                                $pixelName = $pixel['name'];
+                                break 3;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (!$pixelBelongsToAccount) {
+                return $this->validationErrorResponse([], 'Selected Pixel does not belong to selected Ad Account.');
+            }
 
             //  5. Update workflow
             $workflow->update([
@@ -525,6 +550,8 @@ class FbAdDataController extends BaseController
                     'shopify_store' =>  $shopifyDomain,
                     'meta_ad_account' =>  $validated['account_id'],
                     'meta_page_id' => $validated['page_id'],
+                    'meta_pixel_id'     => $validated['pixel_id'],
+                    'meta_pixel_name' =>  $pixelName ?? null,
                 ])
             ]);
 
